@@ -1,0 +1,6 @@
+{
+  "name": "SwarnaBake ERP — Multi-Facility Bakery Manufacturing System",
+  "description": "Enterprise Resource Planning and interactive operations platform for multi-facility cake, biscuit, and toast manufacturing with FEFO inventory, FSSAI traceability, GST invoicing, and offline-capable Driver POD.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

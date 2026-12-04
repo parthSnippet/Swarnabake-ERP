@@ -1,0 +1,831 @@
+Bakery Manufacturing ERP & Interactive Demo System Specification
+1. Executive System Overview & Strategic Purpose
+1.1 Business Context & Multi-Facility Scope
+To eliminate operational bottlenecks, revenue leakage, and data opacity, a multi-facility bakery manufacturing enterprise—producing cakes, biscuits, toast, and allied products across two operational plants with a workforce of 50+ employees—requires a centralized digital platform. Transitioning away from physical registers, spreadsheets, and manual coordination to a unified digital ecosystem is a strategic imperative. The enterprise operates under strict time constraints where raw material intake, batch processing, overnight/early-morning baking, and route-based distribution occur within tight daily cycles. Digitization establishes complete operational visibility, real-time control, financial rigor, and regulatory compliance across both facilities.
+The operational realities driving system requirements include:
+●	Order-Driven Manufacturing Cadence:  Production operates on daily order consolidation from vendors, distributors, contractors, and direct clients, requiring dynamic batch planning rather than long-lead discrete manufacturing.
+●	Perishable Inventory & Short Shelf-Life Constraints:  Product shelf lives range from days (fresh cakes) to months (toast, biscuits), demanding automated First-Expiry-First-Out (FEFO) picking strategies over standard First-In-First-Out (FIFO) methods.
+●	Order Cut-Off Enforcement:  Rigid daily cut-off times dictate production runs; post-cut-off order changes disrupt raw material staging and oven scheduling, requiring formal workflow approvals.
+●	Credit-Heavy Trade & Outstanding Risk:  Distribution relies heavily on credit sales, making automated credit limit checks, overdue holds, and structured receivable tracking critical to protecting cash flow.
+●	Multi-Plant Logistics & In-Transit Visibility:  Transferring raw materials, packaging, and finished goods between facilities requires double-entry virtual tracking to prevent stock discrepancies.
+●	Recipe Yield & Moisture Loss Variances:  Standard Bill of Materials (BOM) inputs fluctuate based on bake times, oven characteristics, and shift operators, requiring batch-level yield and wastage variance tracking.
+●	Stale-Stock Returns & Credit-Note Accounting:  Market returns of unsold or near-expiry goods demand structured reason-code logging, quality inspection, credit note issuance, and immediate wastage posting.
+●	Strict Regulatory & FSSAI Compliance:  Mandatory tracking of lot genealogy (supplier lot  $\rightarrow$  internal batch  $\rightarrow$  customer delivery), allergen declarations, and automated packaging label generation.
+Key Metric,Manual Legacy State,Target Digitized State
+Order-to-Dispatch Cycle Time,6 to 8 Hours (Manual paper aggregation),< 2 Hours (Automated demand consolidation)
+Inventory Traceability,Paper registers; non-traceable lot linkage,100% 2-Way Batch Traceability (Supplier to Client)
+Batch FEFO Enforcement,Manual verification; high stale-stock risk,System-enforced server-side FEFO pick logic
+Financial Variance Tracking,Month-end ledger reconciliation,Real-time batch-level yield & wastage cost tracking
+Multi-Facility Visibility,Phone calls & end-of-day physical logs,Consolidated real-time multi-plant dashboard
+1.2 Architectural Foundation: Python Core & System Topology
+The platform is designed as a focused, high-performance modular monolith leveraging a custom Python architecture: Django 5 with Django REST Framework (DRF) for backend services, a React + TypeScript Progressive Web App (PWA) frontend, PostgreSQL for relational data, Redis and Celery for asynchronous queue management, and Docker for containerized deployment.
+While generic off-the-shelf ERP systems provide standard accounting, they often fail to handle short shelf-life bakery logic, rigid cut-off enforcement, driver cash settlements, returnable crate accounting, and recipe yield variances without extensive modification. A custom Django architecture provides full control over core operational data structures while maintaining clear integration boundaries for financial ledgers and statutory compliance tools like Tally, Zoho Books, or Indian GST portals.
++-----------------------------------------------------------------------------------+
+|                                PRESENTATION LAYER                                 |
+|  Desktop Browser (React + TS)  |  Tablet / Mobile PWA (Service Worker + IndexedDB) |
++------------------------------------------+----------------------------------------+
+                                           | HTTPS / REST / WebSockets
++------------------------------------------v----------------------------------------+
+|                                APPLICATION LAYER                                  |
+|                         Django 5 / Django REST Framework                          |
+|  +------------------+  +-------------------+  +-------------------+  +---------+  |
+|  | Order Management |  | Production Engine |  | Inventory & FEFO  |  | HR/Admin|  |
+|  +------------------+  +-------------------+  +-------------------+  +---------+  |
+|  | Procurement Scopes|  | Dispatch & Driver |  | GST & Invoicing   |  | Analytics| |
+|  +------------------+  +-------------------+  +-------------------+  +---------+  |
++---------------------+---------------------------------------------+---------------+
+                      |                                             |
++---------------------v------------------+       +------------------v---------------+
+|            DATA STORAGE LAYER          |       |     ASYNC WORKER / CACHE LAYER   |
+|   PostgreSQL (Transactional Ledger)    |       |   Redis + Celery Background Jobs |
++----------------------------------------+       +----------------------------------+
+
+Asynchronous processing is critical for maintaining high system responsiveness during peak operational workflows. Celery background workers bound to a Redis broker execute scheduled and event-driven tasks, explicitly defined by robust Python signatures:
+# Task Signatures for Background Operations
+@shared_task(name="tasks.execute_daily_order_cutoff")
+def execute_daily_order_cutoff(facility_id: int, cut_off_time: str) -> dict:
+    """Consolidates confirmed orders post-cutoff and generates production plans."""
+    pass
+
+@shared_task(name="tasks.retry_gsp_einvoice_generation", max_retries=5, default_retry_delay=60)
+def retry_gsp_einvoice_generation(invoice_id: int) -> bool:
+    """Asynchronously submits e-invoice payload to GSP IRP endpoint with exponential backoff."""
+    pass
+
+@shared_task(name="tasks.recalculate_safety_stock_and_rop")
+def recalculate_safety_stock_and_rop() -> None:
+    """Evaluates 90-day material usage patterns to dynamically update ROP and safety stock levels."""
+    pass
+
+Mandatory Architecture Rules:
+1.	Single Central Database:  All operational and financial data resides in a single, transactional PostgreSQL instance serving both manufacturing plants.
+2.	Facility-Scoped Operations:  Every transactional record must explicitly reference a facility_id to enforce strict operational scoping and data segregation.
+3.	Central Master Data:  Global entities (Items, Recipes/BOMs, Customers, Vendors) are centrally managed to maintain operational consistency across plants.
+4.	Double-Entry Inventory Ledgers:  Inventory balances are derived directly from immutable stock movement entries (qty_in, qty_out); physical quantities are never manually overwritten.
+5.	Strict Transaction Logging:  All status transitions, recipe modifications, credit overrides, and inventory write-offs must generate immutable, timestamped audit records.
+This foundational topology enforces data integrity while establishing the boundary conditions required for multi-facility access control.
+2. Persona-Based User Roles & Multi-Facility Access Control Architecture
+2.1 Role-Based Access Control (RBAC) Matrix & Facility Scoping
+Security and multi-facility data isolation are implemented through a dual-layered RBAC model. Users are assigned functional roles mapped to granular permissions (Create, View, Edit, Approve, Delete) and explicit Facility Scopes (Global vs. Own Facility).
+Role,Facility Scope,Order Mgmt,Production,Inventory,Procurement,Sales/Billing,Logistics,HR/Payroll,Quality
+Business Owner / Super Admin,Global,"C, V, E, A, D","C, V, E, A, D","C, V, E, A, D","C, V, E, A, D","C, V, E, A, D","C, V, E, A, D","C, V, E, A, D","C, V, E, A, D"
+General Manager,Global,"C, V, E, A","C, V, E, A","C, V, E, A","C, V, E, A","C, V, E, A","C, V, E, A","C, V, E, A","C, V, E, A"
+Facility Manager,Own Facility,"C, V, E, A","C, V, E, A","C, V, E, A","C, V, E",V,"C, V, E, A","C, V, E (Team)","C, V, E, A"
+Production Manager,Own Facility,V,"C, V, E, A",V (Request),V (Request),None,None,V (Team),"C, V, E"
+Production Supervisor,Own Facility,V,"C, V, E",V (Issue),None,None,None,V (Attendance),"C, V, E"
+Inventory Manager,Own Facility,V,V,"C, V, E, A","C, V, E",None,V,None,V
+Warehouse Staff,Own Facility,V,V,"C, V (Count)",V (Receipts),None,V (Staging),None,V
+Purchase Manager,Global / Own,None,None,V,"C, V, E, A",V (Payables),None,None,V
+Sales Manager,Global,"C, V, E, A",V,V (Stock),None,"C, V, E",V,None,None
+Accountant,Global,V,None,V (Valuation),V (Invoices),"C, V, E, A",V (Cash),V (Payroll),None
+HR / Admin,Global,None,None,None,None,None,None,"C, V, E, A",None
+Delivery Personnel,Own Routes,None,None,None,None,C (Cash),"C, V, E (POD)",V (Self),None
+Facility scoping is programmatically enforced at the Django ORM layer via custom Model Managers:
+class FacilityScopedManager(models.Manager):
+    def get_queryset(self):
+        user = getattr(thread_local, 'current_user', None)
+        qs = super().get_queryset()
+        if user and not user.is_superuser and user.role.facility_scope != 'GLOBAL':
+            return qs.filter(facility_id=user.facility_id)
+        return qs
+
+This prevents cross-plant data leaks, ensuring operational screens automatically restrict queries to the assigned plant.
+2.2 Data Isolation & Recipe Confidentiality Rules
+Intellectual property protection requires strict decoupling of physical recipe management from financial Bill of Materials (BOM) cost calculations.
+●	Production Recipes vs. Cost BOMs:  Production Supervisors and floor operators access  Production Recipes , which display raw material codes, standard weights/percentages, mixing sequences, oven temperatures, and bake times. Purchase unit costs, gross margins, and financial valuations are stripped from these views via dedicated Django REST Framework serializers (ProductionRecipeSerializer).
+●	Cost BOM Access:   Cost BOMs  (CostBOMSerializer), which link ingredient quantities directly to purchase contract prices, vendor margins, and overall unit profitability, are strictly restricted to the Business Owner, General Manager, and Accountant via model-level visibility flags (is_cost_bom = True).
+!NOTE Audit Logging & Compliance Framework Every system action impacting financials, inventory valuation, or operational access triggers an immutable audit log entry:
+●	Price List & Margin Changes:  Logs user ID, old rate, new rate, client ID, timestamp, and authorization token.
+●	Inventory Write-Offs & Adjustments:  Requires a mandatory reason code and records standard cost impact, batch ID, and approving manager.
+●	Permission & Scope Modifications:  Tracks any alteration to role permissions or user facility assignments.
+●	FEFO Override Events:  Logs every instance where a warehouse operator overrides the system's recommended earliest-expiring batch during picking, requiring supervisor sign-off.
+These audit records establish accountability across all operational and administrative actions, transitioning seamlessly into the functional module architecture.
+3. Detailed Module-by-Module Feature Breakdown
+3.1 Order & Client Management (Sales Workflow)
+The sales workflow governs customer profiles, credit controls, daily cut-off rules, and recurring order templates across distributors, retail vendors, and institutional contractors.
++-------+   Cut-off Check &   +-----------+   Cut-off Lock   +---------------+
+| Draft | ------------------> | Confirmed | ---------------> | In Production |
++-------+   Credit Approval   +-----------+                  +-------+-------+
+    |                                                                |
+    | Cancelled                                                      v
+    v                                                        +---------------+
++-----------+                                                |  Partially    |
+| Cancelled |                                                |  Dispatched   |
++-----------+                                                +-------+-------+
+                                                                     |
+                                                                     v
++--------+      Reconciled     +-----------+    POD Capture   +---------------+
+| Closed | <------------------ | Delivered | <--------------- |  Dispatched   |
++--------+                     +-----------+                  +---------------+
+
+State Machine Transition Rules
+1.	Draft:  Initial entry via manual sales entry, customer portal, or recurring subscription engine.
+2.	Confirmed:  System executes automated credit checks ( $\text{Current Receivables} + \text{Order Value} \le \text{Credit Limit}$ ). If breached, order transitions to Credit Hold requiring Accountant or Owner approval.
+3.	In Production:  Reaching the configurable route/customer daily cut-off time automatically locks the order and aggregates total SKUs into the facility Production Plan. Modifications post-cut-off require Manager override.
+4.	Partially Dispatched / Dispatched:  Stock is picked via FEFO, deducted from Finished Goods stock, and mapped to a Delivery Challan/Trip.
+5.	Delivered:  Driver records Proof of Delivery (POD) with digital signature, photo, return quantities, and returnable crate counts.
+6.	Closed / Cancelled:  System posts final Sales Invoice, records payment or updates AR ledger, and closes the order.
+3.2 Production & Manufacturing Management (BOM & Work Orders)
+Production management orchestrates daily baking runs across product categories (Cakes, Biscuits, Toast) through multi-level recipes (Dough/Batter intermediates  $\rightarrow$  Baked Goods  $\rightarrow$  Packed SKUs).
+CAKES ROUTING:    Mixing -> Portioning -> Baking -> Cooling -> Decoration -> Packaging -> Final QC
+BISCUITS ROUTING: Mixing -> Forming -> Baking -> Cooling -> Packaging -> Final QC
+TOAST ROUTING:    Mixing -> Proofing -> Baking -> Cooling -> Slicing -> Packaging -> Final QC
+
+Core Production Calculation Formulas
+Standard versus actual variance tracking is automatically executed per batch using mathematical text block calculations:
+$$\text{Yield \%} = \left( \frac{\text{Actual Accepted Finished Goods Output Quantity}}{\text{Total Raw Material Input Quantity}} \right) \times 100$$
+$$\text{Wastage \%} = \left( \frac{\text{Recorded Process Rejects + Scrap + Trim Losses}}{\text{Total Raw Material Input Quantity}} \right) \times 100$$
+$$\text{Material Variance} = \text{Actual Batch Ingredient Consumption} - (\text{Actual Output} \times \text{BOM Standard Quantity})$$
+Recipe versioning ensures historical batch costings remain intact when ingredient ratios are updated.
+3.3 Inventory & Stock Management (FEFO & Multi-Warehouse Architecture)
+Inventory is segmented into explicit physical and virtual warehouses per facility:
+[Facility A / B]
+   ├── Raw Material Warehouse (RM)
+   ├── Packaging Material Warehouse (PM)
+   ├── Work-in-Progress Warehouse (WIP)
+   ├── Finished Goods Warehouse (FG)
+   ├── Quarantine / Rejected Warehouse (REJ)
+   └── In-Transit Virtual Warehouse (TRANSIT)
+
+FEFO Pick Logic & Safety Stock Math
+All picking algorithms prioritize batches with the shortest remaining shelf life while validating customer-specific minimum shelf-life rules:
+1.	Filter eligible batches: expiry_date >= today + timedelta(days=min_remaining_shelf_life_days) AND qc_status = 'PASSED' AND current_qty > 0.
+2.	Sort ascending by expiry_date, then by manufacturing_date.
+3.	Allocate required order quantity against sorted batches.
+4.	Block batches falling below customer-specific minimum remaining shelf-life thresholds.
+Minimum safety stock and dynamic reorder levels are auto-calculated quarterly using the formula:
+$$\text{Reorder Point (ROP)} = (\text{Average Daily Material Usage} \times \text{Supplier Lead Time in Days}) + \text{Safety Stock}$$
+$$\text{Safety Stock} = (\text{Max Daily Usage} \times \text{Max Lead Time}) - (\text{Avg Daily Usage} \times \text{Avg Lead Time})$$
+Inter-facility transfers utilize the virtual In-Transit Warehouse. Stock leaves Facility A (qty_out), sits in TRANSIT, and only enters Facility B (qty_in) upon physical receipt verification, ensuring stock is never double-counted or lost.
+3.4 Procurement & Vendor Management
+The Procure-to-Pay workflow decouples physical receipt from financial invoice posting:
+Purchase Requisition -> Purchase Order (PO) -> Goods Receipt Note (GRN) -> Quality Inspection -> Purchase Invoice -> Payment
+
+1.	Requisition & PO:  System generates automated PO recommendations based on ROP calculations. Purchase Orders enforce vendor rate contract caps.
+2.	GRN & IQC:  Physical raw materials arrive at the receiving bay. A Goods Receipt Note (GRN) posts stock into the Quarantine Warehouse.
+3.	Decoupled Inspection Gate:  Quality Control performs testing. Accepted stock moves to Raw Material Warehouse with a generated Batch ID and Expiry Date. Rejected stock moves to Rejected Warehouse.
+4.	Purchase Invoice Matching:  Accounts matches the PO, GRN, and Vendor Invoice (Three-Way Match) prior to posting to Payables.
+3.5 Sales Invoicing & GST Financial Management
+The system natively handles Indian Goods and Services Tax (GST) structures:
+●	Tax Splits:  Automated CGST (50% of tax rate) + SGST (50% of tax rate) calculation for Intra-State sales, and IGST (100% of tax rate) for Inter-State sales based on client Place of Supply vs. Facility GSTIN.
+●	e-Invoicing (IRN/QR):  System constructs statutory JSON payloads sent to the Invoice Registration Portal (IRP) via GSP APIs, embedding the returned Invoice Reference Number (IRN) and signed QR code onto the PDF invoice.
+●	e-Way Bills:  Auto-generates e-Way bills for consignments exceeding statutory threshold values, embedding transport details and vehicle numbers.
+3.6 Delivery, Logistics, Driver PWA & Financial Leakage Verticals
+Dispatch operations group client orders into delivery routes assigned to specific vehicles and drivers:
+●	Dispatch Board:  Visualizes vehicle capacity, weight limits, and delivery sequences.
+●	Driver PWA & Offline Sync Architecture:  Drivers utilize an offline-first PWA powered by a client-side Service Worker and IndexedDB queue (Dexie.js). Offline transactions generate a client-side UUID idempotency key. Upon network restoration, the queue flushes to /api/sync/. The server uses the UUID to eliminate duplicate submissions, applying client timestamps and escalating stock count or delivery discrepancy conflicts to the Logistics Manager.
+●	Returnable Crate & Tray Tracking:  Plastic delivery crates represent major physical asset leakage. The driver PWA tracks crate issuance and collection per drop (CrateLedger model). Client accounts hold an active crate balance; unreturned crates generate automated billing alerts or client deposit deductions.
+●	Driver Cash Settlement Workflow:  Daily cash collections per route are recorded in the driver PWA. Upon trip completion, the driver executes a formal cashier handover (DriverCashSettlement model). The system reconciles collected cash against delivered invoice totals, posting any variance immediately to a Driver Discrepancy Shortage/Surplus Ledger.
+3.7 Quality Control, FSSAI Compliance & Traceability
+Quality gates enforce food safety standards across three distinct operational stages:
+1.	Incoming Quality Control (IQC):  Tests raw material moisture, packaging integrity, and supplier certificates prior to storage.
+2.	In-Process Quality Control (IPQC):  Checks batter/dough consistency, proofing height, and oven baking temperatures.
+3.	Finished Goods Quality Control (FQC):  Evaluates finished batch weight, visual appearance, texture, and taste prior to packaging.
+Automated FSSAI Label Generation
+Packaging lines automatically generate FSSAI-compliant labels pulling directly from verified master data:
++-------------------------------------------------------------------+
+|  BRAND NAME - FRESH CHOCOLATE CAKE 500g                           |
+|  Batch Code: CHOC-20261204-A1     Mfg Date: 04/DEC/2026          |
+|  Lic No: 10019022009999           Best Before: 09/DEC/2026       |
+|                                                                   |
+|  Ingredients: Wheat Flour, Sugar, Cocoa Powder, Butter, Eggs.     |
+|  ALLERGEN WARNING: CONTAINS GLUTEN, EGGS, DAIRY.                  |
+|  mfg by: Facility A Bakery Pvt Ltd, Industrial Estate, Sector 4.  |
++-------------------------------------------------------------------+
+
+Full backward and forward traceability queries execute in under two seconds, satisfying FSSAI audit mandates.
+3.8 Workforce, Shifts & HR Integration
+The HR module maps the 50+ enterprise workforce across plant facilities, operational departments, and rotating shift rosters (Morning, Evening, Night). Attendance is captured via biometric hardware devices integrated via local API agents or mobile geofenced check-ins. Daily shift logs track employee output against work order volumes, establishing productivity metrics per shift.
+Having established the functional specifications of the core modules, the design now transitions directly to the UI/UX layout and wireframe specifications.
+4. Screen-by-Screen UI/UX Specifications & Layout Wireframes
+4.1 Design System Foundations & Layout Shell
+The user interface prioritizes clarity, high contrast, large touch targets for shop-floor screens, and responsive layouts across desktop, tablet, and mobile environments.
+Design Tokens
+●	Color Palette:  Primary: #1F6FEB (Deep Blue); Success: #1A7F37 (Green); Warning: #B35900 (Amber); Danger: #CF222E (Red); Neutral: Slate Grays (#F6F8FA to #24292F).
+●	Typography:  System Sans-Serif / Inter (H1: 24/32px bold, H2: 20/28px semi-bold, Body: 14/20px regular, Table: 13/18px compact).
+●	Table Density:  Default 48px row height with a compact 36px toggle for high-volume data entry.
+Global Layout Shell
++-----------------------------------------------------------------------------------+
+| TOP BAR: [=] Logo | Facility: [Factory A v] | Global Search (Alt+K) | (3) Bell | User |
++---------------+-------------------------------------------------------------------+
+| SIDEBAR       | MAIN CONTENT AREA                                                 |
+| [D] Dashboard | +---------------------------------------------------------------+ |
+| [O] Orders    | | Context Banner: Factory A Selected                              | |
+| [P] Production| +---------------------------------------------------------------+ |
+| [I] Inventory | | [Screen Content / Data Tables / Kanban Boards]                 | |
+| [C] Purchase  | |                                                               | |
+| [F] Finance   | |                                                               | |
+| [L] Logistics | |                                                               | |
+| [H] HR/Admin  | |                                                               | |
+| [Q] Quality   | |                                                               | |
++---------------+-------------------------------------------------------------------+
+
+4.2 UI Wireframe & Component Specifications
+1. Dashboards (D1 – D5)
+Screen ID: D1 – Consolidated Owner Dashboard
+●	Route:  /dashboard
+●	Allowed Roles:  Business Owner, General Manager
+●	Core Components:  6 KPI Cards (Today's Orders ₹, Production Completion %, Stock Alerts, Pending Dispatches, AR Receivables, Today's Wastage ₹); Side-by-side Facility Performance Comparison; 30-Day Sales Trend Line Chart; Action Alerts Drawer.
+●	Primary Actions:  Date Range Picker, Facility Filter, Export Summary PDF.
+●	Empty/Error States:  Display skeleton loaders during query execution; display "No transaction data for selected range" fallback graphics.
+●	Mobile Behavior:  KPI cards stack into a 2-column grid; comparison charts render sequentially.
+Screen ID: D2 – Facility Dashboard
+●	Route:  /dashboard/facility
+●	Allowed Roles:  Facility Manager, Production Manager, Inventory Manager
+●	Core Components:  Facility KPI Bar (Today's Targets vs Actuals, Shift Attendance, Active WOs, Low Stock Items); Live Dispatch Manifest Table; Machine Downtime Log.
+●	Primary Actions:  Select Active Shift, Trigger Stock Reorder, Issue Emergency Work Order.
+●	Empty/Error States:  Display "No active work orders for current shift" banner; show inline reconnect alert if WebSocket drops.
+●	Mobile Behavior:  Single-column scroll view; quick-action floating action button (FAB) for shop-floor issues.
+Screen ID: D3 – Production Dashboard
+●	Route:  /production/dashboard
+●	Allowed Roles:  Production Manager, Supervisor
+●	Core Components:  Daily Plan Kanban (Unscheduled, Planned, Released, In Progress, Completed); Material Shortage Warning Drawer; Oven Capacity Tracker; Batch Yield Variance Feed.
+●	Primary Actions:  Release Plan to Shop Floor, Re-sequence Work Orders, Print Batch Job Cards.
+●	Empty/Error States:  Show empty Kanban columns with "Drag orders here to schedule"; highlight material shortages in red alert borders.
+●	Mobile Behavior:  Horizontal swappable Kanban column views; large touch targets for WO status changes.
+Screen ID: D4 – Inventory Dashboard
+●	Route:  /inventory/dashboard
+●	Allowed Roles:  Inventory Manager, Warehouse Staff
+●	Core Components:  Warehouse Category Donuts (RM, PM, WIP, FG); Expiry Watchlist (Batches expiring within 7/15/30 days); In-Transit Stock Table; Stock Count Variance Panel.
+●	Primary Actions:  Initiate Inter-Facility Transfer, Flag Batch for FEFO Priority, Create Stock Adjustment.
+●	Empty/Error States:  Display "All stock levels healthy" indicator when no reorder alerts exist; render greyed-out table when warehouse is unselected.
+●	Mobile Behavior:  Stack donut charts vertically; convert stock table into swipeable summary cards.
+Screen ID: D5 – Finance Dashboard
+●	Route:  /finance/dashboard
+●	Allowed Roles:  Owner, General Manager, Accountant
+●	Core Components:  Aging AR/AP Stacked Bar Chart; Daily Collection Gauge; GST Liability Card (Output CGST/SGST/IGST vs Input Tax Credit); Product Profitability Table.
+●	Primary Actions:  Export GSTR-1 Data, Trigger AR Payment Reminders, Download Ledger Summaries.
+●	Empty/Error States:  Render empty aging buckets if zero outstanding; display warning modal if GST rate configuration is incomplete.
+●	Mobile Behavior:  Hide detailed ledger breakdown table; display summary KPI cards and collections gauge.
+2. Master Data & Production (M1–M4, P1–P5)
+Screen ID: M1/M2 – Items List & Form
+●	Route:  /master/items
+●	Allowed Roles:  Owner, GM, Inventory Manager, Purchase Manager
+●	Core Components:  Filterable Data Table (SKU, Name, Category, UOM, Shelf-Life Days, FEFO Flag, HSN, Tax Rate); Multi-Tab Editor Form (General Details, Storage & Shelf Life, Allergens, FSSAI Parameters).
+●	Primary Actions:  Add Item, Bulk Import CSV, Toggle Active/Inactive Status.
+●	Empty/Error States:  Display "No SKUs match query filters" table state; highlight invalid HSN or tax rate inputs in red.
+●	Mobile Behavior:  Collapse table columns to SKU, Name, and Status; form tabs convert to collapsible accordions.
+Screen ID: M3/M4 – BOM Builder
+●	Route:  /master/bom
+●	Allowed Roles:  Owner, GM, Production Manager, Accountant
+●	Core Components:  Master-Detail Split View; Product Selector; Version Dropdown; Dynamic Ingredient Table (Item Search, Quantity per Output, UOM, Standard Loss %); Routing Sequence Editor; Costing Panel (visible to Owner/GM/Accountant only).
+●	Primary Actions:  Create New Version, Calculate Standard Yield, Save Draft, Activate BOM.
+●	Empty/Error States:  Prompt "Select a product to build or edit Bill of Materials"; display validation error if ingredient quantities are  $\le 0$ .
+●	Mobile Behavior:  Split view switches to two-step wizard (Step 1: Header/Routing, Step 2: Ingredient List).
++-----------------------------------------------------------------------------------+
+| BOM BUILDER: Product: [Chocolate Cake 500g v]  Version: [v2.1 (Active) v]         |
++-----------------------------------------------------------------------------------+
+| Output Qty: [100] [Units v] | Standard Batch Yield: 95.0% | Status: [APPROVED]    |
++-----------------------------------------------------------------------------------+
+| INGREDIENT LIST                                                                   |
+| # | Item Code | Item Name            | Qty per Batch | UOM  | Loss % | Step      |
+| 1 | RM-0012   | Fine Wheat Flour     | 25.0000       | KG   | 2.0%   | Mixing    |
+| 2 | RM-0088   | Caster Sugar         | 12.5000       | KG   | 0.5%   | Mixing    |
+| 3 | RM-0104   | Cocoa Powder 22%     | 3.0000        | KG   | 1.0%   | Mixing    |
+| 4 | RM-0220   | Unsalted Butter      | 8.0000        | KG   | 1.5%   | Portioning|
++-----------------------------------------------------------------------------------+
+| [ + Add Ingredient Row ]                          Total Standard Weight: 48.5 KG  |
+|                                                   [ Save Draft ]  [ Activate BOM ]|
++-----------------------------------------------------------------------------------+
+
+Screen ID: P1 – Production Plan Board
+●	Route:  /production/plan
+●	Allowed Roles:  Production Manager, Supervisor, Facility Manager
+●	Core Components:  Date & Facility Selectors; Consolidated Unscheduled Demand List; Batch Sizing Calculator; Line Reservation Timeline.
+●	Primary Actions:  Generate Work Orders from Demand, Auto-Group SKUs, Export Production Schedule.
+●	Empty/Error States:  Show "Daily order cut-off not executed yet" placeholder; flag capacity over-allocation in amber alerts.
+●	Mobile Behavior:  Convert timeline view to simple chronological list of planned production runs.
+Screen ID: P3 – Work Order Detail
+●	Route:  /production/work-orders/:id
+●	Allowed Roles:  Production Manager, Supervisor, Inventory Manager
+●	Core Components:  WO Status Header; Product Details & Target Output; Material Issuance Progress Bar; Operation Step Checklist; Batch Output & Wastage Entry Modal.
+●	Primary Actions:  Issue Raw Materials, Start Operation, Log Output & Scrap, Complete Work Order.
+●	Empty/Error States:  Display warning modal if attempting to start operation prior to raw material staging; flag excessive wastage inputs.
+●	Mobile Behavior:  Single-column layout; step checklist optimized for single-tap completion on floor tablets.
+Screen ID: P4 – Mobile Production Reporting PWA
+●	Route:  /m/production/report
+●	Allowed Roles:  Production Supervisor, Floor Staff
+●	Core Components:  Simplified Touch Interface; Active WO Cards; Large Numeric Inputs (Good Output, Scrap Qty); Rejection Reason Dropdown; Batch Label Print Button.
+●	Primary Actions:  Submit Output Entry, Print Batch Label, Flag Machine Downtime.
+●	Empty/Error States:  Display offline banner with pending sync queue count; show red toast on barcode scan error.
+●	Mobile Behavior:  Built natively for mobile view; large touch targets (minimum 48px height) for factory floor usage.
+Screen ID: P5 – Batch Traceability Tree
+●	Route:  /production/traceability
+●	Allowed Roles:  Owner, GM, Quality Manager, Production Manager
+●	Core Components:  Interactive Node Graph & Tree View showing Supplier Raw Material Lots  $\rightarrow$  Goods Receipts  $\rightarrow$  Internal Production Batches  $\rightarrow$  Finished Goods Batches  $\rightarrow$  Delivery Challans  $\rightarrow$  End Customers.
+●	Primary Actions:  Query Batch Number, Export Traceability Report (PDF/Excel), Trigger Mock Recall Alert.
+●	Empty/Error States:  Display search prompt "Enter Batch ID or GRN Lot to render genealogy tree"; show "No matching records found" error state.
+●	Mobile Behavior:  Pinch-to-zoom graph navigation; option to view tree as linear list.
+[Supplier Lot: SL-FLOUR-8812] 
+       │
+       ▼
+[GRN-2026-0412 (Raw Flour)]
+       │
+       ▼
+[Work Order: WO-2026-9901] ──► Consumed: [Sugar Lot SL-SUG-1102]
+       │
+       ▼
+[FG Batch: BATCH-CAKE-1044]
+       ├──► [Delivery Note: DN-8812] ──► [Client: Royal Bakers Outlet]
+       └──► [Delivery Note: DN-8815] ──► [Client: Metro Supermarket]
+
+3. Inventory & Logistics (I1–I4, L2–L3)
+Screen ID: I1 – Stock Overview
+●	Route:  /inventory/stock
+●	Allowed Roles:  Inventory Manager, Warehouse Staff, Facility Manager
+●	Core Components:  Multi-Warehouse Stock Grid (Item, Category, Facility, Raw, WIP, FG, Transit, On-Hand, Reserved, Available); Reorder Alert Badges.
+●	Primary Actions:  Filter by Warehouse, Export Stock Valuation, Initiate Cycle Count.
+●	Empty/Error States:  Render empty grid state with reset filters button; highlight negative stock anomalies in red bold text.
+●	Mobile Behavior:  Collapse multi-warehouse columns into expandable detail accordions per item.
+Screen ID: I2 – Batch & Expiry Watchlist
+●	Route:  /inventory/batches
+●	Allowed Roles:  Inventory Manager, Quality Manager, Warehouse Staff
+●	Core Components:  Time-to-Expiry Filter Pills (Expired, <3 Days, <7 Days, <15 Days); Color-Coded Expiry Table; Action Toolbar for Discounting or Scrap Transfer.
+●	Primary Actions:  Flag for FEFO Priority, Create Scrap Transfer Note, Print Expiry Report.
+●	Empty/Error States:  Display green checkmark graphic "No batches expiring within selected timeframe"; highlight expired lots in dark red rows.
+●	Mobile Behavior:  Card view replacing table; swipe right to flag for picking, swipe left to trigger write-off.
+Screen ID: I3 – FEFO Picking Screen
+●	Route:  /inventory/pick/:deliveryNoteId
+●	Allowed Roles:  Warehouse Staff, Inventory Manager
+●	Core Components:  Delivery Order Summary; Required Item List; Auto-Allocated FEFO Batch Card Array; Barcode Verification Scanner Input; Manual Override Modal with Reason Logging.
+●	Primary Actions:  Confirm Pick Allocation, Scan Batch Barcode, Request FEFO Override.
+●	Empty/Error States:  Display "FEFO Shelf Life Threshold Violation" modal if manually selecting invalid lot; show "Order fully picked" state.
+●	Mobile Behavior:  Optimized for handheld barcode scanners and mobile PWA; step-by-step pick sequence.
+Screen ID: I4 – Mobile Stock Count PWA
+●	Route:  /m/inventory/count
+●	Allowed Roles:  Warehouse Staff, Inventory Manager
+●	Core Components:  Offline Count List grouped by Bin/Rack; Touch-Friendly Increment Buttons; Discrepancy Highlight; Sync Button.
+●	Primary Actions:  Input Physical Count, Scan Bin Barcode, Submit Count Sheet.
+●	Empty/Error States:  Show orange warning text for variance  $>2\%$ ; display offline mode indicator badge.
+●	Mobile Behavior:  Native mobile PWA layout; numeric keypad auto-popup on input focus.
+Screen ID: L2 – Dispatch Board
+●	Route:  /logistics/dispatch
+●	Allowed Roles:  Sales Manager, Facility Manager, Logistics Coordinator
+●	Core Components:  Unassigned Orders Column; Vehicle/Route Card Columns; Weight & Capacity Gauges; Trip Assignment Toolbar.
+●	Primary Actions:  Drag-and-Drop Order to Route, Assign Driver & Vehicle, Generate Route Manifest & Challans.
+●	Empty/Error States:  Display amber indicator if route weight exceeds vehicle payload capacity; show empty drop zones for unassigned trucks.
+●	Mobile Behavior:  Replace drag-and-drop with tap-to-select order and dropdown route assignment.
++-----------------------------------------------------------------------------------+
+| DISPATCH BOARD - FACTORY A (04-DEC-2026)                                          |
++------------------------------------+----------------------------------------------+
+| UNASSIGNED ORDERS (3)              | ROUTE 1: NORTH CITY (Vehicle: KA-01-EA-1234) |
+| [ ] SO-8812 - Metro Mart (120 KG)  | Driver: Suresh Kumar | Cap: 450/600 KG [||||..]|
+| [ ] SO-8814 - Cafe Bliss (45 KG)   | 1. [DN-9011] City Retail (180 KG) - Pending  |
+| [ ] SO-8819 - Hotel Star (85 KG)   | 2. [DN-9012] Corner Shop (90 KG)  - Pending  |
+|                                    | +------------------------------------------+ |
+| [ Assign Selected to Vehicle v ]   | | [ + Add Order ]  [ Print Route Manifest] | |
++------------------------------------+----------------------------------------------+
+
+Screen ID: L3 – Driver POD PWA
+●	Route:  /m/driver/trip
+●	Allowed Roles:  Delivery Personnel
+●	Core Components:  Trip Manifest List; Stop Navigation Cards; Delivery Confirmation Form (Delivered Qty, Returned Qty, Returnable Crates Returned, Damage Reason); Cash Collected Input; Digital Signature Pad; Camera Capture Component.
+●	Primary Actions:  Capture Customer Signature, Photo Damage Item, Record Cash Collection, Complete Stop.
+●	Empty/Error States:  Display "Offline Mode - Record Saved Locally" toast; show cash validation warning if collected cash deviates from invoice total.
+●	Mobile Behavior:  Fullscreen mobile-first layout; single-stop focus with swipe navigation to next stop.
+4. Compliance & Finance (F1, F3, Q2)
+Screen ID: F1/F3 – Invoice List & GST Detail
+●	Route:  /finance/invoices
+●	Allowed Roles:  Accountant, Sales Manager, General Manager, Owner
+●	Core Components:  Invoice Data Table (Invoice No, Date, Customer, Taxable Amount, CGST, SGST, IGST, Total Amount, IRN Status, E-Way Bill Status); Detailed GST Tax Breakup Drawer; IRN Payload Viewer.
+●	Primary Actions:  Generate GST Invoice, Retry GSP IRN Call, Download Tax PDF, Export GSTR-1.
+●	Empty/Error States:  Display "IRN Generation Failed: GSP Connection Timeout" red alert drawer with manual retry button; show empty table on query mismatch.
+●	Mobile Behavior:  Hide detailed GST breakup columns; show total invoice value and IRN success/failure status pill.
+Screen ID: Q2 – FSSAI Label Generator
+●	Route:  /quality/labels
+●	Allowed Roles:  Quality Manager, Production Supervisor, Packaging Staff
+●	Core Components:  Batch Selector; Label Template Preview; Regulatory Validation Checklist (FSSAI License No, Ingredients, Allergens, Dates); Printer Selection Dropdown (Thermal/Bluetooth); Print Action Button.
+●	Primary Actions:  Validate Compliance Data, Generate Print Stream, Send to Label Printer.
+●	Empty/Error States:  Hard block print action if allergen or license data is missing from item master; highlight missing fields in red text.
+●	Mobile Behavior:  Optimized for floor tablets connected to thermal Bluetooth label printers; live label preview auto-scales to fit screen.
+Having defined the comprehensive UI/UX specifications across all operational screens, the document now advances to the technical data structures and underlying algorithmic logic.
+5. Technical End-to-End Workflows & Data Logic
+5.1 Order-to-Production-to-Delivery Master Workflow
+The system coordinates data movement across operational boundaries without duplicate data entry:
+[Sales Order Confirmed] 
+         │
+         ▼
+[Demand Aggregated at Cut-Off]
+         │
+         ▼
+[BOM Explosion & MRP Netting] ──► Generates [Purchase Requisitions] for Shortages
+         │
+         ▼
+[Work Orders Released]
+         │
+         ▼
+[Raw Material Staged & Issued] (Stock Ledger: RM Out -> WIP In)
+         │
+         ▼
+[Batch Complete & QC Passed]   (Stock Ledger: WIP Out -> FG In + Batch Created)
+         │
+         ▼
+[Dispatch Allocation via FEFO] (Stock Ledger: FG Reserved -> FEFO Allocated)
+         │
+         ▼
+[Delivery Challan & Driver POD] (Stock Ledger: FG Out -> Client Delivered / Return to REJ)
+         │
+         ▼
+[GST Invoice & IRN Generated] ──► Financial Ledger Updated (AR Debited, Revenue Credited)
+
+1.	Sales Order Submission:  Client/Sales Representative places Sales Order via Web or PWA before the daily cut-off time.
+2.	Order Credit Gate:  System validates customer credit limit. If approved, status transitions to Confirmed.
+3.	Automated Demand Aggregation:  Reaching the cut-off time triggers a Celery task that aggregates confirmed orders by SKU per facility.
+4.	BOM Explosion & MRP Calculation:  The engine explodes multi-level BOMs, nets required inputs against available warehouse stock, and creates Work Orders along with Material Requisitions for shortages.
+5.	Material Reservation & Issuance:  Raw materials are picked via FEFO and issued to WIP Warehouse using a StockEntry transaction.
+6.	Batch Processing & Job Card Logging:  Shop-floor supervisors record actual ingredient weights, mixing times, and baking parameters.
+7.	Finished Goods Receipt & Quality Gate:  Output is weighed. Quality Control logs IPQC/FQC checks. Passing results generate a Finished Goods Batch record with calculated manufacture/expiry dates and move stock to FG Warehouse.
+8.	FEFO Dispatch Picking:  Dispatch Planner allocates stock to Delivery Notes using automated FEFO pick rules.
+9.	Driver POD & Settlement Execution:  Delivery driver executes drop-off, collects customer signature/photo, records crate returns, inputs collected cash, and marks trip status Delivered. Cashier executes driver cash settlement reconciliation.
+10.	GST Invoicing & E-Way Bill:  System generates GST-compliant Sales Invoice, calls the GSP API to fetch the IRN/QR code, auto-creates the e-Way bill if required, and posts entries to the Accounting Ledger.
+11.	Accounts Receivable Reconciliation:  Payment collection (cash, UPI, bank transfer) is matched against open invoices, closing the sales cycle.
+5.2 Python/Django Data Schema & FEFO Allocation Algorithm
+Core Domain Schema (models.py)
+from django.db import models
+from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
+from decimal import Decimal
+import datetime
+
+class Facility(models.Model):
+    name = models.CharField(max_length=100)
+    gstin = models.CharField(max_length=15, unique=True)
+    address = models.TextField()
+    is_active = models.BooleanField(default=True)
+
+class User(AbstractUser):
+    facility = models.ForeignKey(Facility, on_delete=models.SET_NULL, null=True, blank=True)
+    role = models.CharField(max_length=50)
+
+class Customer(models.Model):
+    name = models.CharField(max_length=200)
+    gstin = models.CharField(max_length=15, blank=True, null=True)
+    credit_limit = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'))
+    current_receivables = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('0.00'))
+    min_remaining_shelf_life_days = models.IntegerField(default=3)
+    active_crate_balance = models.IntegerField(default=0)
+
+class Vendor(models.Model):
+    name = models.CharField(max_length=200)
+    gstin = models.CharField(max_length=15, unique=True)
+    payment_terms_days = models.IntegerField(default=30)
+
+class OrderCutoffRule(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.CASCADE)
+    route_name = models.CharField(max_length=100)
+    cutoff_time = models.TimeField()
+
+class Item(models.Model):
+    ITEM_TYPES = [('RAW', 'Raw Material'), ('PKG', 'Packaging'), ('WIP', 'Work in Progress'), ('FG', 'Finished Goods')]
+    sku = models.CharField(max_length=50, unique=True)
+    name = models.CharField(max_length=200)
+    item_type = models.CharField(max_length=3, choices=ITEM_TYPES)
+    uom = models.CharField(max_length=20)
+    shelf_life_days = models.IntegerField(default=0)
+    storage_conditions = models.CharField(max_length=100, default="Ambient")
+    allergens = models.JSONField(default=list, help_text="e.g. ['Gluten', 'Eggs', 'Dairy']")
+    fssai_license_no = models.CharField(max_length=14, blank=True, null=True)
+    hsn_code = models.CharField(max_length=10)
+    gst_rate = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('5.00'))
+    is_fefo_managed = models.BooleanField(default=True)
+
+class BOM(models.Model):
+    product = models.ForeignKey(Item, on_delete=models.CASCADE, related_name='boms')
+    version = models.CharField(max_length=20)
+    output_qty = models.DecimalField(max_digits=12, decimal_places=4)
+    is_cost_bom = models.BooleanField(default=False, help_text="Restricted to Owner, GM, Accountant")
+    is_active = models.BooleanField(default=True)
+
+class BOMLine(models.Model):
+    bom = models.ForeignKey(BOM, on_delete=models.CASCADE, related_name='lines')
+    ingredient = models.ForeignKey(Item, on_delete=models.CASCADE)
+    quantity = models.DecimalField(max_digits=12, decimal_places=4)
+    standard_loss_pct = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal('0.00'))
+
+class Batch(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.CASCADE)
+    item = models.ForeignKey(Item, on_delete=models.CASCADE)
+    batch_number = models.CharField(max_length=100, unique=True)
+    manufacturing_date = models.DateField()
+    expiry_date = models.DateField(db_index=True)
+    initial_qty = models.DecimalField(max_digits=12, decimal_places=4)
+    current_qty = models.DecimalField(max_digits=12, decimal_places=4)
+    qc_passed = models.BooleanField(default=False)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=['facility', 'item', 'expiry_date'], name='idx_batch_fefo_lookup'),
+        ]
+
+class StockLedger(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.CASCADE)
+    item = models.ForeignKey(Item, on_delete=models.CASCADE)
+    batch = models.ForeignKey(Batch, on_delete=models.SET_NULL, null=True, blank=True)
+    qty_in = models.DecimalField(max_digits=12, decimal_places=4, default=Decimal('0.0000'))
+    qty_out = models.DecimalField(max_digits=12, decimal_places=4, default=Decimal('0.0000'))
+    transaction_type = models.CharField(max_length=50) # GRN, ISSUE, MANUFACTURE, DISPATCH, ADJUSTMENT
+    reference_id = models.CharField(max_length=100)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+class SalesOrder(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.CASCADE)
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE)
+    order_status = models.CharField(max_length=30, default='DRAFT')
+    delivery_date = models.DateField()
+
+class WorkOrder(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.CASCADE)
+    sales_order = models.ForeignKey(SalesOrder, on_delete=models.SET_NULL, null=True, blank=True)
+    bom = models.ForeignKey(BOM, on_delete=models.PROTECT)
+    planned_qty = models.DecimalField(max_digits=12, decimal_places=4)
+    actual_qty = models.DecimalField(max_digits=12, decimal_places=4, default=Decimal('0.0000'))
+    status = models.CharField(max_length=30, default='PLANNED')
+
+class QualityInspection(models.Model):
+    INSPECTION_TYPES = [('IQC', 'Incoming'), ('IPQC', 'In-Process'), ('FQC', 'Finished Goods')]
+    facility = models.ForeignKey(Facility, on_delete=models.CASCADE)
+    inspection_type = models.CharField(max_length=4, choices=INSPECTION_TYPES)
+    item = models.ForeignKey(Item, on_delete=models.CASCADE)
+    batch = models.ForeignKey(Batch, on_delete=models.SET_NULL, null=True, blank=True)
+    inspector = models.ForeignKey(User, on_delete=models.PROTECT)
+    passed = models.BooleanField(default=False)
+    notes = models.TextField(blank=True)
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+class DeliveryNote(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.CASCADE)
+    sales_order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE)
+    dispatch_status = models.CharField(max_length=30, default='PENDING')
+    driver_name = models.CharField(max_length=100, blank=True)
+
+class ProofOfDelivery(models.Model):
+    delivery_note = models.OneToOneField(DeliveryNote, on_delete=models.CASCADE, related_name='pod')
+    client_signature_png = models.TextField() # Base64 signature string
+    damaged_items_photo = models.ImageField(upload_to='pod_damages/', blank=True, null=True)
+    crates_issued = models.IntegerField(default=0)
+    crates_returned = models.IntegerField(default=0)
+    damaged_qty_returned = models.DecimalField(max_digits=12, decimal_places=4, default=Decimal('0.0000'))
+    idempotency_key = models.UUIDField(unique=True)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+class CrateLedger(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.CASCADE)
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE)
+    delivery_note = models.ForeignKey(DeliveryNote, on_delete=models.SET_NULL, null=True, blank=True)
+    crates_out = models.IntegerField(default=0)
+    crates_in = models.IntegerField(default=0)
+    timestamp = models.DateTimeField(auto_now_add=True)
+
+class DriverCashSettlement(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.CASCADE)
+    driver = models.ForeignKey(User, on_delete=models.CASCADE)
+    trip_date = models.DateField()
+    total_cash_collected = models.DecimalField(max_digits=12, decimal_places=2)
+    cash_handed_to_cashier = models.DecimalField(max_digits=12, decimal_places=2)
+    discrepancy_amount = models.DecimalField(max_digits=12, decimal_places=2) # Surplus or Shortage
+    is_settled = models.BooleanField(default=False)
+    cashier = models.ForeignKey(User, on_delete=models.PROTECT, related_name='settlements_handled')
+
+class Invoice(models.Model):
+    facility = models.ForeignKey(Facility, on_delete=models.CASCADE)
+    sales_order = models.ForeignKey(SalesOrder, on_delete=models.CASCADE)
+    invoice_number = models.CharField(max_length=50, unique=True)
+    taxable_value = models.DecimalField(max_digits=12, decimal_places=2)
+    cgst_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    sgst_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    igst_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    irn = models.CharField(max_length=100, blank=True, null=True)
+    qr_code_data = models.TextField(blank=True, null=True)
+
+Server-Authoritative FEFO Allocation Algorithm (services.py)
+from django.db import transaction
+from django.core.exceptions import ValidationError
+import datetime
+from decimal import Decimal
+
+@transaction.atomic
+def allocate_fefo(facility_id: int, item_id: int, required_qty: Decimal, min_remaining_shelf_life_days: int, reference_doc: str):
+    """
+    Allocates inventory strictly using FEFO logic with pessimistic row-locking,
+    enforcing customer-specific minimum remaining shelf-life thresholds.
+    """
+    today = datetime.date.today()
+    min_expiry_threshold = today + datetime.timedelta(days=min_remaining_shelf_life_days)
+    
+    # Lock eligible batches ordered by earliest expiry date using composite index
+    eligible_batches = Batch.objects.select_for_update().filter(
+        facility_id=facility_id,
+        item_id=item_id,
+        qc_passed=True,
+        expiry_date__gte=min_expiry_threshold,
+        current_qty__gt=0
+    ).order_by('expiry_date', 'manufacturing_date')
+    
+    allocated_batches = []
+    qty_still_needed = Decimal(str(required_qty))
+    
+    for batch in eligible_batches:
+        if qty_still_needed <= 0:
+            break
+            
+        take_qty = min(batch.current_qty, qty_still_needed)
+        
+        # Deduct from batch balance
+        batch.current_qty -= take_qty
+        batch.save()
+        
+        # Post immutable stock ledger entry
+        StockLedger.objects.create(
+            facility_id=facility_id,
+            item_id=item_id,
+            batch=batch,
+            qty_out=take_qty,
+            transaction_type='DISPATCH_ALLOCATION',
+            reference_id=reference_doc
+        )
+        
+        allocated_batches.append({
+            'batch_id': batch.id,
+            'batch_number': batch.batch_number,
+            'allocated_qty': take_qty,
+            'expiry_date': batch.expiry_date
+        })
+        
+        qty_still_needed -= take_qty
+        
+    if qty_still_needed > 0:
+        raise ValidationError(
+            f"Insufficient FEFO stock meeting the required shelf-life threshold of {min_remaining_shelf_life_days} days "
+            f"for Item ID {item_id}. Unallocated shortfall: {qty_still_needed}"
+        )
+        
+    return allocated_batches
+
+5.3 Indian GST e-Invoicing & GSP API Integration Specs
+The backend integrates with an authorized GST Suvidha Provider (GSP) REST endpoint to generate Invoice Reference Numbers (IRN) and signed QR codes using statutory Indian e-Invoice v1.1 schema validation.
+import requests
+from django.conf import settings
+from decimal import Decimal
+
+def generate_gst_einvoice(invoice_obj, seller_address_dict, buyer_address_dict, is_interstate):
+    """
+    Constructs full statutory Indian e-Invoice v1.1 payload and posts to GSP IRP service.
+    """
+    endpoint = f"{settings.GSP_BASE_URL}/einvoice/generate"
+    headers = {
+        "Authorization": f"Bearer {settings.GSP_API_TOKEN}",
+        "Content-Type": "application/json",
+        "gstin": invoice_obj.facility.gstin
+    }
+    
+    # Iterate lines and construct detailed ItemList
+    item_list = []
+    total_taxable = 0.0
+    total_cgst = 0.0
+    total_sgst = 0.0
+    total_igst = 0.0
+    
+    # Extract order lines
+    order_lines = invoice_obj.sales_order.lines.all() if hasattr(invoice_obj.sales_order, 'lines') else []
+    idx = 1
+    
+    for line in order_lines:
+        line_taxable = float(line.quantity * line.unit_price)
+        gst_rate = float(line.item.gst_rate)
+        
+        if is_interstate:
+            item_cgst, item_sgst = 0.0, 0.0
+            item_igst = round(line_taxable * (gst_rate / 100.0), 2)
+        else:
+            item_cgst = round(line_taxable * ((gst_rate / 2.0) / 100.0), 2)
+            item_sgst = round(line_taxable * ((gst_rate / 2.0) / 100.0), 2)
+            item_igst = 0.0
+            
+        total_taxable += line_taxable
+        total_cgst += item_cgst
+        total_sgst += item_sgst
+        total_igst += item_igst
+        
+        item_list.append({
+            "SlNo": str(idx),
+            "PrdDesc": line.item.name,
+            "IsServc": "N",
+            "HsnCd": line.item.hsn_code,
+            "Qty": float(line.quantity),
+            "Unit": line.item.uom[:3].upper(),
+            "UnitPrice": float(line.unit_price),
+            "TotAmt": line_taxable,
+            "Discount": 0.0,
+            "AssVal": line_taxable,
+            "GstRt": gst_rate,
+            "CgstVal": item_cgst,
+            "SgstVal": item_sgst,
+            "IgstVal": item_igst,
+            "TotItemVal": round(line_taxable + item_cgst + item_sgst + item_igst, 2)
+        })
+        idx += 1
+
+    total_invoice_val = round(total_taxable + total_cgst + total_sgst + total_igst, 2)
+    
+    payload = {
+        "Version": "1.1",
+        "TranDtls": {"TaxSch": "GST", "SupTyp": "B2B"},
+        "DocDtls": {
+            "Typ": "INV",
+            "No": invoice_obj.invoice_number,
+            "Dt": invoice_obj.sales_order.delivery_date.strftime("%d/%m/%Y")
+        },
+        "SellerDtls": {
+            "Gstin": invoice_obj.facility.gstin,
+            "LglNm": invoice_obj.facility.name,
+            "Addr1": seller_address_dict.get("addr1", "Industrial Estate"),
+            "Loc": seller_address_dict.get("location", "City Area"),
+            "Pin": int(seller_address_dict.get("pin", 560001)),
+            "Stcd": seller_address_dict.get("state_code", "29")
+        },
+        "BuyerDtls": {
+            "Gstin": invoice_obj.sales_order.customer.gstin or "29AAACB0000A1Z5",
+            "LglNm": invoice_obj.sales_order.customer.name,
+            "Pos": buyer_address_dict.get("state_code", "29"),
+            "Addr1": buyer_address_dict.get("addr1", "Market Road"),
+            "Loc": buyer_address_dict.get("location", "Central Market"),
+            "Pin": int(buyer_address_dict.get("pin", 560002)),
+            "Stcd": buyer_address_dict.get("state_code", "29")
+        },
+        "ItemList": item_list,
+        "ValDtls": {
+            "AssVal": total_taxable,
+            "CgstVal": total_cgst,
+            "SgstVal": total_sgst,
+            "IgstVal": total_igst,
+            "TotInvVal": total_invoice_val
+        }
+    }
+    
+    try:
+        response = requests.post(endpoint, json=payload, headers=headers, timeout=15)
+        response.raise_for_status()
+        res_data = response.json()
+        
+        if res_data.get("Status") == "1":
+            invoice_obj.irn = res_data["Data"]["Irn"]
+            invoice_obj.qr_code_data = res_data["Data"]["SignedQRCode"]
+            invoice_obj.taxable_value = Decimal(str(total_taxable))
+            invoice_obj.cgst_amount = Decimal(str(total_cgst))
+            invoice_obj.sgst_amount = Decimal(str(total_sgst))
+            invoice_obj.igst_amount = Decimal(str(total_igst))
+            invoice_obj.save()
+            return True, invoice_obj.irn
+        else:
+            error_msg = res_data.get("ErrorDetails", [{}])[0].get("ErrorMessage", "GSP Validation Error")
+            return False, error_msg
+            
+    except requests.exceptions.RequestException as e:
+        return False, f"GSP Gateway Network Error: {str(e)}"
+
+This technical architecture completes the system specification, establishing the exact parameters for interactive client demonstration and prototype deployment.
+6. Interactive Client Demo Requirements & Prototype Build Instructions
+6.1 Demo Objectives & Simulation Scenarios
+To validate system capabilities for executive stakeholders, the developer must construct a live, interactive demo environment using a pre-seeded dataset that reflects realistic daily bakery operations.
++-----------------------------------------------------------------------------------+
+|                        DEMO SANDBOX SIMULATION SCENARIOS                          |
+|                                                                                   |
+|  [ Scenario 1: Order Cut-off ] ──► Consolidate Orders ──► Fire Work Orders        |
+|  [ Scenario 2: FEFO Picking   ] ──► Auto-Select Batch  ──► Enforce Expiry Block    |
+|  [ Scenario 3: Driver PWA     ] ──► Offline Drop-off   ──► Capture POD & Sync     |
+|  [ Scenario 4: Executive BI   ] ──► Multi-Plant P&L    ──► Live Yield Variance    |
++-----------------------------------------------------------------------------------+
+
+Mandatory Interactive Walkthrough Scenarios
+1. Daily Order Cut-Off to Production Dispatch
+●	Step A:  Log in as Sales Manager. Navigate to  O1 (Sales Order List)  and view 5 pre-loaded wholesale distributor orders for Factory A.
+●	Step B:  Trigger the interactive  "Execute Daily Cut-Off"  action button. Observe automated transition of orders from Confirmed to In Production.
+●	Step C:  Switch to Production Manager persona. Navigate to  P1 (Production Plan Board)  to view auto-consolidated production requirements. Click  "Generate Work Orders"  to explode BOMs and calculate raw material requirements.
+●	Step D:  Open  P3 (Work Order Detail) , execute raw material issue, input batch output quantities, and click  "Complete WO" . Verify that finished goods stock automatically posts with generated Batch IDs.
+2. FEFO Stock Allocation & Recall Simulation
+●	Step A:  Log in as Warehouse Staff. Open  I3 (FEFO Picking Screen)  for an approved Delivery Note.
+●	Step B:  Observe that the system automatically allocates Batch CAKE-LOT-A1 (expiring in 2 days) over Batch CAKE-LOT-A2 (expiring in 6 days).
+●	Step C:  Attempt to manually override picking to select an expired lot. Verify that the system presents an  "Expiry Violation Block"  modal, preventing save.
+●	Step D:  Switch to Quality Manager. Open  P5 (Batch Traceability Tree) , input a simulated contaminated raw flour batch ID, and execute a  "2-Way Traceability Query" . Verify instant rendering of all impacted customer delivery notes and generated recall lists.
+3. Driver PWA Offline Delivery & POD
+●	Step A:  Open  L3 (Driver PWA)  on a mobile screen view or tablet emulator logged in as Delivery Personnel.
+●	Step B:  Toggle browser network status to  Offline Mode  via Developer Tools.
+●	Step C:  Select a scheduled drop-off, mark items as delivered, enter 2 units of damaged returns with reason "Crushed Packaging", capture a digital signature on screen, and submit POD.
+●	Step D:  Verify that the PWA displays a  "Record Saved Offline (Pending Sync)"  status badge.
+●	Step E:  Restore network connectivity. Observe automated background synchronization, generation of the draft Credit Note for damaged returns, updating of crate balance ledgers, and status updates on  D1 (Owner Dashboard) .
+4. Multi-Facility Executive Dashboard Review
+●	Step A:  Log in as Business Owner. Open  D1 (Consolidated Owner Dashboard) .
+●	Step B:  Toggle between All Facilities, Factory A, and Factory B views.
+●	Step C:  Verify real-time aggregation of financial performance, stock values, shift output variances, and GST tax liabilities across both plants.
+6.2 Developer Delivery Artifacts & Live Demo Link Mandate
+To complete the delivery mandate, the developer must provide a fully operational demonstration package consisting of the following core artifacts:
+●	Source Code Repository:  Complete code base containing backend services, frontend applications, Docker deployment files, and automated pytest execution suites.
+●	Seeded Test Database:  Pre-populated environment loaded with realistic operational data:
+●	2 Production Facilities (Factory A & Factory B) with multi-warehouse structures.
+●	12 Configured User Accounts mapping across all RBAC organizational roles.
+●	25 Master Bakery SKUs (Cakes, Biscuits, Toast) with active BOM version recipes.
+●	50 Historical & Current Customer Profiles across Distributors, Contractors, and Vendors.
+●	Pre-seeded inventory batches with realistic manufacturing and expiry dates.
+●	Live Interactive Demo Sandbox Link:  A hosted, cloud-accessible environment (e.g., containerized instance on AWS Mumbai, Azure India, or Frappe/DigitalOcean cloud region) allowing clients to execute end-to-end interactive scenarios without local installation.
+Strict adherence to this functional specification guarantees a successful client demonstration, transparent operational workflows, complete statutory compliance, and a production-ready codebase.
+

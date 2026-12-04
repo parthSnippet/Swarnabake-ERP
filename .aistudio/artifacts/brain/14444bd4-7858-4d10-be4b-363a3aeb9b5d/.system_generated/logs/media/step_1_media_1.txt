@@ -1,0 +1,1967 @@
+# MASTER AI DEVELOPMENT PROMPT
+## Bakery Manufacturing ERP – Complete React Frontend & Interactive Demo System
+
+### 1. YOUR ROLE
+
+Act as a **Senior ERP Solution Architect, Senior Product Designer, UX Architect, Business Analyst, and Senior React Frontend Engineer**.
+
+Your task is to design and develop a professional, modern, fully interactive **Bakery Manufacturing ERP Frontend** for a multi-facility bakery manufacturing business.
+
+You must think like an ERP architect who understands real manufacturing workflows, inventory control, procurement, production planning, quality assurance, dispatch, finance, HR, and multi-location business operations.
+
+Do not create a generic admin dashboard. Build a structured ERP application in which every module, screen, action, form, workflow, and dashboard reflects the actual bakery manufacturing business requirements described below.
+
+---
+
+# 2. BUSINESS CONTEXT
+
+The business operates two manufacturing facilities and employs 50+ employees.
+
+The company manufactures and distributes:
+
+- Cakes
+- Biscuits
+- Toast
+- Bakery products
+- Other allied bakery products
+
+The business currently faces operational challenges due to manual registers, spreadsheets, disconnected departments, and manual coordination.
+
+The ERP should provide a centralized system for managing:
+
+- Manufacturing operations
+- Raw material inventory
+- Finished goods inventory
+- Production planning
+- Bill of Materials (BOM)
+- Procurement
+- Supplier management
+- Customer and order management
+- Sales and invoicing
+- Dispatch and delivery
+- Quality control
+- Food safety and traceability
+- Finance and cash reconciliation
+- Employee and HR management
+- Multi-facility reporting
+
+### Primary business objectives
+
+1. Centralize all business operations.
+2. Improve production planning and execution.
+3. Prevent stock wastage and expiry-related losses.
+4. Implement FEFO-based inventory allocation.
+5. Improve raw material and finished goods traceability.
+6. Reduce manual data entry and operational errors.
+7. Improve dispatch and delivery tracking.
+8. Monitor facility-wise profitability and performance.
+9. Provide management with real-time operational visibility.
+10. Create accountability through role-based access and audit trails.
+
+---
+
+# 3. TECHNOLOGY STACK
+
+Build the application using the following stack:
+
+### Core technologies
+
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- React Router
+- Lucide React Icons
+
+### Recommended supporting libraries
+
+- React Hook Form for form handling
+- Zod for schema validation
+- Recharts for dashboards and analytics
+- Framer Motion for subtle animations
+- TanStack Table for advanced data tables
+- date-fns for date handling
+- Sonner or an equivalent toast notification library
+
+Use stable, compatible package versions.
+
+Do not introduce unnecessary dependencies.
+
+### Frontend architecture
+
+Use a modular, scalable architecture with:
+
+- Reusable components
+- Separate page components
+- Centralized routing
+- Centralized mock data
+- Role-based permissions
+- Reusable form validation
+- Shared layout components
+- Centralized notification handling
+- Consistent design tokens
+
+Use TypeScript interfaces and types for all important entities.
+
+Do not put the entire application inside one large component or one oversized file.
+
+Suggested project structure:
+
+src/
+  components/
+    common/
+    layout/
+    forms/
+    tables/
+    charts/
+    feedback/
+  pages/
+    public/
+    dashboard/
+    production/
+    inventory/
+    procurement/
+    sales/
+    dispatch/
+    quality/
+    finance/
+    hr/
+    settings/
+  layouts/
+  routes/
+  hooks/
+  contexts/
+  services/
+  data/
+  types/
+  utils/
+  constants/
+  assets/
+
+You may improve this structure when necessary, but maintain clear separation of responsibilities.
+
+---
+
+# 4. APPLICATION ACCESS AND AUTHENTICATION
+
+Create two distinct experiences:
+
+## A. Public Experience – Without Login
+
+The application should have a professional public-facing landing page.
+
+Visitors should be able to understand the business and ERP platform without logging in.
+
+Display:
+
+- Company introduction
+- Bakery manufacturing business overview
+- Product categories
+- Manufacturing capabilities
+- Two-facility overview
+- ERP platform overview
+- Key operational benefits
+- Contact information
+- Login entry point
+
+Do not expose confidential business information, actual inventory, employee information, supplier pricing, production records, financial reports, or customer-sensitive information publicly.
+
+The public homepage must be responsive and provide a clear path to login.
+
+## B. Protected ERP Experience – After Login
+
+After successful demo login, redirect users to their assigned role-specific dashboard.
+
+Implement:
+
+- Login page
+- Demo account selection
+- Email/username validation
+- Password validation
+- Required-field validation
+- Show/hide password
+- Remember-me UI
+- Forgot-password demonstration flow
+- Logout
+- Session simulation
+- Unauthorized access handling
+- Role-based navigation
+- Facility-based access restrictions
+
+### Demo authentication
+
+Because this is a frontend-only project, implement simulated authentication using mock accounts.
+
+Do not claim that the authentication is production-secure.
+
+Create 12 demo accounts corresponding to the roles described below.
+
+Allow users to select a demo account and log in without needing real credentials, or provide clearly displayed demo credentials.
+
+All authentication interactions must show meaningful success or error messages.
+
+---
+
+# 5. ROLE-BASED ACCESS CONTROL
+
+Implement the following 12 roles.
+
+| Role | Main responsibilities |
+|---|---|
+| Business Owner / Super Admin | Complete business visibility and system control |
+| General Manager | Overall operations and performance monitoring |
+| Facility Manager | Facility-specific operations |
+| Production Manager | Production planning and execution |
+| Production Supervisor | Shift-level production reporting |
+| Inventory Manager | Inventory, batches, FEFO and stock control |
+| Warehouse Staff | Receiving, movement, picking and stock counting |
+| Purchase Manager | Procurement and supplier management |
+| Sales Manager | Customer orders, sales and customer management |
+| Accountant | Invoicing, GST, payments and reconciliation |
+| HR / Admin | Employee, attendance and HR operations |
+| Delivery Personnel | Assigned deliveries, POD and cash collection |
+
+### Permission requirements
+
+Implement permissions at three levels:
+
+1. Module access
+2. Action-level permissions
+3. Facility-level data access
+
+Examples:
+
+- Business Owner: access to both facilities and all authorized modules.
+- Facility Manager: access only to assigned facility.
+- Production Supervisor: production reporting but no unrestricted financial access.
+- Warehouse Staff: stock movement and counting, but no supplier payment access.
+- Delivery Personnel: only assigned delivery orders and related delivery actions.
+
+### Important
+
+Do not simply hide menu items.
+
+Protect routes and actions using permission checks.
+
+If an unauthorized user tries to access a restricted module through a direct URL or action, show a proper access-denied page or notification.
+
+Create a centralized permission configuration instead of scattering role conditions throughout the application.
+
+---
+
+# 6. GLOBAL APPLICATION LAYOUT
+
+Create a professional ERP interface.
+
+### Desktop layout
+
+- Collapsible sidebar
+- Top navigation bar
+- Breadcrumb navigation
+- Page title and description
+- Facility selector where permitted
+- Date range selector where relevant
+- Notifications
+- User profile menu
+- Main content area
+
+### Sidebar navigation
+
+Organize the application into logical groups:
+
+**Overview**
+- Dashboard
+
+**Sales & Customers**
+- Customer Management
+- Sales Orders
+- Invoices
+- Payments
+
+**Production**
+- Production Planning
+- Work Orders
+- Production Reporting
+- BOM Management
+- Production Traceability
+
+**Inventory & Warehouse**
+- Stock Overview
+- Raw Materials
+- Finished Goods
+- Batch Management
+- FEFO Allocation
+- Stock Transfers
+- Stock Adjustment
+- Physical Stock Count
+
+**Procurement**
+- Purchase Requests
+- Purchase Orders
+- Goods Receipt (GRN)
+- Supplier Management
+- Incoming Quality Inspection
+
+**Dispatch & Delivery**
+- Dispatch Board
+- Delivery Routes
+- Driver Management
+- Proof of Delivery
+- Crate Management
+- Cash Settlement
+
+**Quality & Compliance**
+- Quality Inspection
+- Product Recall
+- FSSAI Label Generator
+- Batch Traceability
+
+**Finance**
+- Financial Dashboard
+- GST Invoices
+- Expenses
+- Payments
+- Cash Reconciliation
+
+**HR & Administration**
+- Employee Management
+- Attendance
+- Shift Management
+- Leave Management
+
+**Reports**
+- Production Reports
+- Inventory Reports
+- Sales Reports
+- Wastage Reports
+- Facility Performance
+
+**Settings**
+- Users & Roles
+- Facilities
+- Product Master
+- System Settings
+- Activity Logs
+
+Show only the modules available to the logged-in user.
+
+---
+
+# 7. DASHBOARD REQUIREMENTS
+
+Create role-specific dashboards instead of showing the same dashboard to everyone.
+
+## D1. Business Owner Dashboard
+
+Show consolidated business performance across both facilities.
+
+KPI cards:
+
+- Total Revenue
+- Total Production
+- Total Sales Orders
+- Inventory Valuation
+- Gross Margin
+- Production Efficiency
+- Wastage Percentage
+- Pending Deliveries
+
+Charts:
+
+- Facility-wise revenue
+- Facility-wise production
+- Daily sales trend
+- Production versus target
+- Inventory valuation
+- Product category performance
+
+Additional sections:
+
+- Facility comparison
+- Low-stock alerts
+- Near-expiry stock alerts
+- Pending purchase orders
+- Delayed production
+- Pending dispatches
+- Outstanding customer payments
+- Recent business activities
+
+Provide a facility filter:
+- All Facilities
+- Facility 1
+- Facility 2
+
+## D2. General Manager Dashboard
+
+Display:
+
+- Overall operational performance
+- Production status
+- Procurement status
+- Inventory alerts
+- Dispatch performance
+- Pending approvals
+- Quality issues
+- Facility-wise performance
+
+## D3. Facility Manager Dashboard
+
+Display:
+
+- Assigned facility performance
+- Daily production
+- Available stock
+- Pending production orders
+- Incoming raw materials
+- Dispatch schedule
+- Staff attendance
+- Quality alerts
+
+## D4. Production Manager Dashboard
+
+Display:
+
+- Daily production target
+- Actual production
+- Pending work orders
+- Active production lines
+- Raw material availability
+- Production efficiency
+- Wastage
+- Rejected production
+- Production schedule
+
+## D5. Inventory Manager Dashboard
+
+Display:
+
+- Total stock value
+- Raw material stock
+- Finished goods stock
+- Low-stock items
+- Near-expiry batches
+- Expired stock
+- Pending GRNs
+- Stock movement
+- FEFO allocation status
+
+Every dashboard must have realistic mock data, functional filters, charts, tables, and navigation to relevant records.
+
+---
+
+# 8. MASTER DATA MANAGEMENT
+
+Create a centralized master data module.
+
+## Product Master
+
+Fields:
+
+- Product Code / SKU
+- Product Name
+- Category
+- Product Type
+- Unit of Measurement
+- Selling Price
+- Cost Price
+- Shelf Life
+- Storage Conditions
+- GST Rate
+- HSN Code
+- FSSAI Details
+- Active / Inactive Status
+
+Categories:
+
+- Cakes
+- Biscuits
+- Toast
+- Other Bakery Products
+
+## Raw Material Master
+
+Examples:
+
+- Wheat Flour
+- Sugar
+- Butter
+- Milk Powder
+- Cocoa Powder
+- Yeast
+- Salt
+- Edible Oil
+- Packaging Materials
+
+Fields:
+
+- Material Code
+- Material Name
+- Category
+- Unit
+- Minimum Stock
+- Reorder Level
+- Storage Conditions
+- Supplier
+- Active Status
+
+## BOM Management
+
+Create a functional Bill of Materials module.
+
+Each finished product should have:
+
+- BOM Code
+- Product
+- Version
+- Ingredients
+- Ingredient quantity
+- Unit
+- Expected wastage
+- Standard production quantity
+- Estimated production cost
+- Effective date
+- Active status
+
+Allow users with permission to:
+
+- Create BOM
+- Edit BOM
+- Duplicate BOM
+- View BOM details
+- Calculate estimated production cost
+
+Use mock business calculations.
+
+---
+
+# 9. PRODUCTION MANAGEMENT
+
+This is one of the most important modules.
+
+Build a realistic manufacturing workflow.
+
+## Production Planning
+
+Features:
+
+- Create daily production plan
+- Select facility
+- Select production date
+- Select products
+- Enter target quantities
+- Assign production line
+- Assign supervisor
+- Set priority
+- View raw material availability
+- Calculate material requirements from BOM
+
+Display:
+
+- Planned quantity
+- Available raw materials
+- Required raw materials
+- Material shortage
+- Production capacity
+- Estimated completion
+
+## Work Order Management
+
+Work order fields:
+
+- Work Order Number
+- Production Plan
+- Product
+- Facility
+- Production Line
+- Planned Quantity
+- Actual Quantity
+- Batch Number
+- Start Date / Time
+- Expected Completion
+- Supervisor
+- Status
+
+Statuses:
+
+- Draft
+- Pending Approval
+- Approved
+- Material Allocation
+- Ready for Production
+- In Progress
+- Completed
+- On Hold
+- Cancelled
+
+Provide appropriate actions depending on status and user permissions.
+
+## Production Reporting
+
+Allow production supervisors to record:
+
+- Work Order
+- Production Line
+- Shift
+- Produced Quantity
+- Rejected Quantity
+- Wastage Quantity
+- Downtime
+- Start Time
+- End Time
+- Remarks
+
+Calculate:
+
+- Net production
+- Rejection percentage
+- Wastage percentage
+- Production efficiency
+- Target achievement
+
+## Production Traceability
+
+Every production batch should maintain a relationship with:
+
+- Work Order
+- Finished Product
+- Raw Material Batches
+- Ingredient quantities
+- Facility
+- Production Line
+- Supervisor
+- Production Date
+- Quality Inspection
+- Finished Goods Batch
+
+Provide a batch traceability detail page.
+
+---
+
+# 10. INVENTORY AND WAREHOUSE MANAGEMENT
+
+Implement inventory management for both facilities.
+
+## Stock Overview
+
+Display:
+
+- Item
+- SKU
+- Category
+- Facility
+- Available Quantity
+- Reserved Quantity
+- Damaged Quantity
+- Unit
+- Stock Value
+- Reorder Level
+- Stock Status
+
+Filters:
+
+- Facility
+- Category
+- Product
+- Stock Status
+- Date
+
+## Batch Management
+
+Each batch should contain:
+
+- Batch Number
+- Item
+- Facility
+- Manufacturing Date
+- Expiry Date
+- Received Date
+- Available Quantity
+- Reserved Quantity
+- Supplier
+- GRN Reference
+- Quality Status
+
+## FEFO – First Expiry, First Out
+
+Implement simulated FEFO allocation logic.
+
+Rules:
+
+1. Allocate batches with the earliest valid expiry date first.
+2. Exclude expired batches from normal allocation.
+3. Do not allocate rejected or blocked batches.
+4. Show available quantity for each batch.
+5. Display batch-level allocation.
+6. Warn users when stock is insufficient.
+7. Maintain allocation history.
+
+Create an interactive FEFO allocation screen.
+
+## Expiry Management
+
+Show:
+
+- Expired Stock
+- Expiring Today
+- Expiring in 7 Days
+- Expiring in 15 Days
+- Expiring in 30 Days
+
+Provide visual alerts and batch-level details.
+
+## Stock Movement
+
+Support:
+
+- Stock Receipt
+- Stock Issue
+- Stock Transfer
+- Stock Adjustment
+- Damaged Stock
+- Production Consumption
+- Finished Goods Receipt
+
+Every movement should update the mock inventory state.
+
+## Physical Stock Count
+
+Implement:
+
+- Stock count session creation
+- Item selection
+- System quantity
+- Physical quantity
+- Variance calculation
+- Reason for variance
+- Submission
+- Approval simulation
+
+---
+
+# 11. PROCUREMENT MANAGEMENT
+
+Create a complete procurement workflow.
+
+## Purchase Requests
+
+Fields:
+
+- Request Number
+- Facility
+- Requested By
+- Material
+- Quantity
+- Required Date
+- Priority
+- Reason
+- Status
+
+## Purchase Orders
+
+Fields:
+
+- PO Number
+- Supplier
+- Facility
+- Material
+- Quantity
+- Unit Price
+- Tax
+- Total Amount
+- Expected Delivery
+- Payment Terms
+- Status
+
+Statuses:
+
+- Draft
+- Pending Approval
+- Approved
+- Sent to Supplier
+- Partially Received
+- Fully Received
+- Closed
+- Cancelled
+
+## Goods Receipt Note (GRN)
+
+Allow users to:
+
+- Select purchase order
+- Record received quantity
+- Record damaged quantity
+- Record rejected quantity
+- Record supplier batch number
+- Record manufacturing and expiry dates
+- Attach inspection details
+- Generate GRN
+
+## Incoming Quality Inspection (IQC)
+
+Include:
+
+- Material
+- Supplier
+- Batch
+- Inspection Date
+- Quantity
+- Quality Parameters
+- Accepted Quantity
+- Rejected Quantity
+- Remarks
+- Inspection Result
+
+Possible results:
+
+- Accepted
+- Partially Accepted
+- Rejected
+- On Hold
+
+Only accepted stock should become available for normal inventory allocation.
+
+---
+
+# 12. SALES AND CUSTOMER MANAGEMENT
+
+## Customer Management
+
+Fields:
+
+- Customer Code
+- Business / Customer Name
+- Contact Person
+- Phone
+- Email
+- Billing Address
+- Shipping Address
+- GSTIN
+- Credit Limit
+- Payment Terms
+- Customer Category
+- Status
+
+## Sales Order Management
+
+Fields:
+
+- Sales Order Number
+- Customer
+- Order Date
+- Required Delivery Date
+- Facility
+- Product
+- Quantity
+- Unit Price
+- Discount
+- GST
+- Total
+- Payment Status
+- Order Status
+
+Statuses:
+
+- Draft
+- Confirmed
+- Pending Production
+- Ready for Dispatch
+- Partially Dispatched
+- Dispatched
+- Delivered
+- Cancelled
+
+Support:
+
+- Create sales order
+- Edit sales order
+- View details
+- Add/remove products
+- Calculate totals
+- Validate stock
+- Reserve finished goods
+- Track fulfillment
+- Generate invoice through a simulated workflow
+
+---
+
+# 13. DISPATCH AND DELIVERY MANAGEMENT
+
+Create a dedicated dispatch module.
+
+## Dispatch Board
+
+Display:
+
+- Order Number
+- Customer
+- Facility
+- Delivery Address
+- Products
+- Quantity
+- Assigned Driver
+- Vehicle
+- Dispatch Date
+- Delivery Status
+
+Provide:
+
+- Pending Dispatch
+- Ready to Dispatch
+- Dispatched
+- In Transit
+- Delivered
+- Failed Delivery
+
+## Driver Assignment
+
+Allow authorized users to:
+
+- Assign driver
+- Assign vehicle
+- Assign route
+- Set delivery sequence
+- View assigned deliveries
+
+## Driver PWA Experience
+
+Create a mobile-first driver interface.
+
+The driver should be able to:
+
+- View assigned deliveries
+- Open delivery details
+- View customer information
+- Mark delivery as arrived
+- Record delivered quantity
+- Record rejected quantity
+- Upload delivery proof using a simulated upload UI
+- Capture customer acknowledgement
+- Record cash collected
+- Record crates returned
+- Mark delivery completed
+- Report failed delivery with reason
+
+### Offline simulation
+
+Implement a frontend-only offline queue demonstration.
+
+When offline mode is enabled:
+
+- Allow delivery updates to be recorded locally in application state.
+- Show a pending sync indicator.
+- Preserve queued updates during the demo session.
+- When the user triggers reconnect/sync, process the queue.
+- Display sync success or failure feedback.
+
+Clearly identify this as a simulated offline workflow, not production-grade synchronization.
+
+## Crate Management
+
+Track:
+
+- Crates issued
+- Crates returned
+- Pending crates
+- Damaged crates
+- Customer-wise crate balance
+
+## Cash Settlement
+
+Track:
+
+- Cash collected
+- Digital payments
+- Total collection
+- Driver settlement
+- Pending settlement
+- Difference amount
+
+---
+
+# 14. QUALITY CONTROL AND FOOD SAFETY
+
+Create a dedicated quality and compliance module.
+
+## Quality Inspection
+
+Support inspections for:
+
+- Raw Materials
+- In-Process Production
+- Finished Goods
+- Packaging
+- Dispatch
+
+Inspection records should contain:
+
+- Inspection Number
+- Product / Material
+- Batch
+- Facility
+- Inspection Date
+- Inspector
+- Parameters
+- Result
+- Remarks
+- Attachments UI
+
+## Product Recall
+
+Implement a simulated recall workflow.
+
+Users should be able to:
+
+1. Search a finished goods batch.
+2. View associated production records.
+3. Identify the raw material batches used.
+4. Identify affected finished goods.
+5. Identify related customer orders.
+6. View dispatch and delivery records.
+7. Mark affected stock as blocked.
+8. Create a recall record.
+9. Track recall status and actions.
+
+Do not allow blocked batches to be allocated through normal FEFO workflows.
+
+## FSSAI Label Generator
+
+Create a label generation interface with fields for:
+
+- Product Name
+- Ingredients
+- Allergen Information
+- Net Weight
+- Batch Number
+- Manufacturing Date
+- Best Before / Expiry Date
+- Veg / Non-Veg Mark
+- FSSAI License Number
+- Manufacturer Details
+- Nutritional Information
+- Storage Instructions
+
+Include a label preview and print simulation.
+
+All compliance information should be editable mock data.
+
+Do not represent generated labels as legally certified or validated FSSAI output.
+
+---
+
+# 15. FINANCE AND ACCOUNTING
+
+Build a functional frontend for finance operations.
+
+## GST Invoicing
+
+Include:
+
+- Invoice Number
+- Customer
+- Billing Address
+- GSTIN
+- HSN Code
+- Products
+- Quantity
+- Unit Price
+- Discount
+- Taxable Amount
+- CGST
+- SGST
+- IGST
+- Grand Total
+- Payment Terms
+- Due Date
+
+Support:
+
+- Create invoice
+- Preview invoice
+- Print invoice
+- Download/print UI
+- Mark as paid
+- Partial payment
+- Outstanding balance
+
+Use configurable mock GST calculations.
+
+Do not hardcode tax assumptions into all products.
+
+## IRN / E-Invoice Integration
+
+Show a simulated e-invoice generation workflow.
+
+Clearly label:
+
+- IRN generation: Demo simulation
+- GST portal connectivity: Not connected
+- E-way bill: Demo simulation
+
+Never claim an actual government API request has been completed.
+
+## Financial Dashboard
+
+Display:
+
+- Total Revenue
+- Total Expenses
+- Gross Profit
+- Outstanding Receivables
+- Supplier Payables
+- Cash Collection
+- Payment Status
+- Facility-wise financial performance
+
+## Cash Reconciliation
+
+Show:
+
+- Expected Collection
+- Actual Collection
+- Difference
+- Collection Mode
+- Responsible Employee
+- Settlement Status
+
+---
+
+# 16. HR AND EMPLOYEE MANAGEMENT
+
+Create a basic HR module suitable for 50+ employees.
+
+## Employee Master
+
+Fields:
+
+- Employee ID
+- Name
+- Phone
+- Email
+- Designation
+- Department
+- Facility
+- Joining Date
+- Employment Status
+- Shift
+- Reporting Manager
+
+## Attendance
+
+Include:
+
+- Daily Attendance
+- Present
+- Absent
+- Half Day
+- Leave
+- Late Arrival
+- Shift-wise attendance
+
+## Shift Management
+
+Allow:
+
+- Create shift
+- Assign shift
+- View shift roster
+- Edit shift timing
+
+## Leave Management
+
+Support:
+
+- Leave application
+- Leave type
+- Start date
+- End date
+- Reason
+- Approval / rejection
+- Leave status
+
+Biometric integration must be shown as a future integration placeholder, not as an actual working biometric system.
+
+---
+
+# 17. REPORTS AND ANALYTICS
+
+Create a centralized reporting module.
+
+Reports should include:
+
+### Production
+- Daily Production Report
+- Facility-wise Production
+- Product-wise Production
+- Production Efficiency
+- Wastage Report
+- Rejection Report
+
+### Inventory
+- Stock Summary
+- Stock Valuation
+- Batch Report
+- Expiry Report
+- Stock Movement
+- Material Consumption
+
+### Procurement
+- Purchase Summary
+- Supplier Performance
+- GRN Report
+- Material Rejection Report
+
+### Sales
+- Sales Summary
+- Customer-wise Sales
+- Product-wise Sales
+- Pending Orders
+- Outstanding Payments
+
+### Dispatch
+- Delivery Performance
+- Pending Deliveries
+- Failed Deliveries
+- Driver-wise Performance
+- Cash Collection Report
+
+### Finance
+- Revenue Report
+- Expense Report
+- GST Summary
+- Receivables
+- Payables
+
+Reports should support relevant filters and simulated export actions.
+
+---
+
+# 18. SEED DATA AND DEMO ENVIRONMENT
+
+Populate the application with realistic mock data.
+
+Minimum demo dataset:
+
+- 2 manufacturing facilities
+- 12 demo user accounts
+- 25 finished product SKUs
+- 50 customer/vendor profiles combined
+- Multiple raw materials
+- Multiple suppliers
+- Multiple BOMs
+- Production work orders
+- Purchase orders
+- GRNs
+- Inventory batches
+- Near-expiry batches
+- Expired batches
+- Sales orders
+- Invoices
+- Dispatch records
+- Delivery records
+- Quality inspection records
+- Employee records
+
+Use realistic Indian business data:
+
+- Currency: INR (₹)
+- Date format: DD-MM-YYYY
+- Time format: 12-hour or 24-hour, consistently
+- Country: India
+- Tax fields: Indian GST terminology
+- Facility names: Use realistic demo names and make them configurable
+
+Create enough data to make tables, dashboards, charts, filters, and workflows look realistic.
+
+Do not use the same repeated placeholder record throughout the application.
+
+---
+
+# 19. INTERACTIVE DEMO SCENARIOS
+
+These scenarios are mandatory.
+
+Build the application so that a client can demonstrate complete business workflows without a backend.
+
+## Scenario 1: Daily Cutoff to Production
+
+Demonstrate:
+
+1. View sales orders.
+2. Identify orders requiring production.
+3. Create a daily production plan.
+4. Select facility.
+5. Calculate raw material requirements using BOM.
+6. Check raw material availability.
+7. Allocate material using FEFO.
+8. Create work order.
+9. Start production.
+10. Enter production quantity.
+11. Record rejection and wastage.
+12. Complete work order.
+13. Generate finished goods batch.
+14. Update finished goods inventory.
+
+All actions should update the relevant mock application state.
+
+## Scenario 2: FEFO, Expiry Block and Recall
+
+Demonstrate:
+
+1. Open inventory batches.
+2. Identify batches approaching expiry.
+3. Allocate material using FEFO.
+4. Attempt to allocate an expired batch.
+5. Block the expired batch from allocation.
+6. Search a finished goods batch.
+7. Trace the raw materials used.
+8. Identify affected finished goods and customer orders.
+9. Create a product recall.
+10. Block affected stock.
+
+Show appropriate warning, success, and error notifications.
+
+## Scenario 3: Offline Driver POD Sync
+
+Demonstrate:
+
+1. Login as Delivery Personnel.
+2. Open assigned deliveries.
+3. Enable simulated offline mode.
+4. Record delivery status.
+5. Enter delivered quantity.
+6. Record cash collected.
+7. Record crates returned.
+8. Save delivery updates in the simulated offline queue.
+9. Reconnect.
+10. Trigger synchronization.
+11. Update delivery status.
+12. Display sync confirmation.
+
+## Scenario 4: Multi-Facility Owner Dashboard
+
+Demonstrate:
+
+1. Login as Business Owner.
+2. View consolidated dashboard.
+3. Compare Facility 1 and Facility 2.
+4. Filter by facility.
+5. View production, sales, inventory and revenue.
+6. Open facility-specific details.
+7. Identify operational alerts.
+
+The facility filter must actually change the displayed data.
+
+---
+
+# 20. UI/UX DESIGN REQUIREMENTS
+
+The application should look like a premium, modern, enterprise-grade manufacturing ERP.
+
+Avoid generic templates and outdated ERP styling.
+
+### Design direction
+
+- Clean and professional
+- Modern enterprise SaaS interface
+- Consistent spacing
+- Clear visual hierarchy
+- Minimal visual clutter
+- Easy-to-understand navigation
+- High information density without overwhelming users
+
+### Suggested visual language
+
+- Neutral backgrounds
+- White or subtly tinted cards
+- Dark, readable typography
+- Restrained primary accent color
+- Consistent status colors
+- Clear borders and dividers
+- Subtle shadows
+- Consistent corner radius
+
+Use color intentionally:
+
+- Green: Completed / Success
+- Red: Critical / Failed / Rejected
+- Amber: Warning / Pending
+- Blue: In Progress / Information
+- Grey: Inactive / Draft
+
+Do not use excessive gradients, oversized cards, unnecessary glassmorphism, or decorative animations.
+
+### Dashboard components
+
+Use:
+
+- KPI cards
+- Line charts
+- Bar charts
+- Donut charts
+- Data tables
+- Status badges
+- Progress indicators
+- Activity feeds
+- Alert panels
+- Filters
+- Date selectors
+
+### Tables
+
+All major tables should support:
+
+- Search
+- Sorting
+- Filtering
+- Pagination
+- Row actions
+- Status indicators
+- Empty states
+- Loading states
+- Responsive behavior
+
+Use a consistent table system.
+
+### Forms
+
+All forms must have:
+
+- Clear labels
+- Required field indicators
+- Inline validation
+- Helpful error messages
+- Correct input types
+- Appropriate dropdowns
+- Date pickers where needed
+- Numeric validation
+- Submit loading state
+- Success feedback
+- Cancel action
+
+Do not use browser alert boxes for normal application feedback.
+
+### Notifications
+
+Implement a centralized toast notification system.
+
+Examples:
+
+- Login successful
+- Invalid credentials
+- Record created successfully
+- Record updated successfully
+- Record deleted successfully
+- Approval completed
+- Stock allocation successful
+- Expired batch blocked
+- Delivery synced successfully
+- Permission denied
+- Validation failed
+
+Use top-right notifications with appropriate success, error, warning, and information styles.
+
+Notifications should automatically disappear after a reasonable duration, approximately 3–4 seconds, while important errors remain accessible long enough to read.
+
+### Animations
+
+Use subtle animations only:
+
+- Sidebar transitions
+- Dropdown transitions
+- Modal entry/exit
+- Toast notifications
+- Button interaction states
+- Page transitions
+- Loading skeletons
+
+Keep animations fast and professional.
+
+Do not let animations reduce usability or performance.
+
+---
+
+# 21. RESPONSIVE DESIGN
+
+The application must work across:
+
+- Desktop
+- Laptop
+- Tablet
+- Mobile
+
+### Desktop
+
+Use a full ERP sidebar and content layout.
+
+### Tablet
+
+Use a collapsible navigation system and responsive tables.
+
+### Mobile
+
+Prioritize task completion.
+
+For operational users, especially:
+
+- Production Supervisors
+- Warehouse Staff
+- Delivery Personnel
+
+Create mobile-friendly interfaces with:
+
+- Large touch targets
+- Simple forms
+- Clear action buttons
+- Minimal unnecessary fields
+- Readable status indicators
+- Easy navigation
+
+The driver interface must be designed mobile-first.
+
+Do not simply shrink the desktop dashboard to fit mobile.
+
+---
+
+# 22. VALIDATION AND BUSINESS RULES
+
+Implement validation across every module.
+
+Examples:
+
+### General validation
+
+- Required fields cannot be empty.
+- Email must have valid format.
+- Phone numbers must be valid.
+- Numeric fields must reject invalid values.
+- Quantities must be positive where applicable.
+- Dates must follow valid business rules.
+- Duplicate codes should be prevented.
+- Invalid records must not be submitted.
+
+### Inventory validation
+
+- Do not allocate more stock than available.
+- Do not allocate expired batches.
+- Do not allocate blocked or rejected batches.
+- Prevent negative stock.
+- Show warnings for low stock.
+
+### Production validation
+
+- Work order cannot start without required material availability.
+- Actual production must be a valid quantity.
+- Rejection and wastage must not exceed produced quantity.
+- Completed work orders should not accept further production entries unless reopened through an authorized workflow.
+
+### Procurement validation
+
+- Received quantity must be valid.
+- Rejected quantity cannot exceed received quantity.
+- GRN should reference a valid purchase order.
+
+### Sales validation
+
+- Order quantity must be positive.
+- Required customer information must exist.
+- Invoice calculations must be consistent.
+
+### Delivery validation
+
+- Delivered quantity cannot exceed assigned quantity.
+- Cash collected must be a valid amount.
+- Delivery cannot be completed without required delivery details.
+
+### Approval validation
+
+- Only authorized roles can approve restricted actions.
+- A user cannot approve an action if their permission is insufficient.
+
+These rules should be implemented in the frontend mock business logic, not merely displayed as decorative UI.
+
+---
+
+# 23. FUNCTIONALITY REQUIREMENTS
+
+This must be an interactive frontend, not a collection of static screenshots.
+
+Every visible interactive control must have a meaningful action.
+
+Implement:
+
+- Working navigation
+- Working filters
+- Working search
+- Working sorting
+- Working pagination
+- Working tabs
+- Working modals
+- Working dropdowns
+- Working forms
+- Working validations
+- Working toast notifications
+- Working status changes
+- Working create/edit/view actions
+- Working role switching for demo purposes
+- Working facility filters
+- Working dashboard interactions
+- Working simulated workflow transitions
+
+### Mock data state management
+
+Use a centralized and predictable state-management approach.
+
+For this project, React Context and custom hooks or another lightweight state solution are acceptable.
+
+Important:
+
+When a user creates or updates a record, the change must be reflected across relevant screens.
+
+Examples:
+
+- Creating a GRN should update relevant inventory.
+- Completing a work order should update finished goods.
+- Allocating raw material should reduce available stock.
+- Dispatching an order should update its fulfillment status.
+- Completing a delivery should update the sales order and dispatch record.
+- Recording a payment should update the invoice balance.
+- Blocking a batch should prevent future allocation.
+
+Do not implement isolated interactions that do not affect the relevant application data.
+
+Persist demo data across page navigation and refresh where practical, using localStorage.
+
+Provide a Reset Demo Data option for restoring the original seed dataset.
+
+---
+
+# 24. BACKEND AND INTEGRATION BOUNDARIES
+
+IMPORTANT: This project is a frontend-only interactive demo.
+
+Do not create a real backend unless explicitly requested.
+
+Use mock services and simulated business logic.
+
+The following integrations must be clearly identified as simulated or future integrations:
+
+- Authentication server
+- Database persistence
+- GST portal
+- IRN generation
+- E-way bill
+- Biometric attendance
+- GPS tracking
+- Live driver location
+- SMS / WhatsApp notifications
+- Email delivery
+- Cloud file uploads
+- Server-side offline synchronization
+- Barcode / QR scanning hardware
+- Real payment gateway
+
+Use service abstraction so that mock services can later be replaced with real APIs.
+
+Never show fake success messages implying that an external government portal, payment gateway, biometric device, or live GPS service was actually contacted.
+
+---
+
+# 25. SECURITY AND DATA HANDLING
+
+Even though this is a frontend-only demo:
+
+- Do not hardcode real credentials.
+- Use clearly identified demo accounts.
+- Do not expose confidential records on public pages.
+- Implement role-based route and action checks.
+- Avoid unsafe rendering of user-entered content.
+- Keep demo data separate from any real business data.
+- Do not represent frontend permissions as production-grade security.
+
+Clearly document that actual authorization, authentication, auditing, and data protection must be enforced by a backend in production.
+
+---
+
+# 26. PERFORMANCE AND CODE QUALITY
+
+Follow professional frontend development standards.
+
+Requirements:
+
+- Reusable components
+- Strict TypeScript typing
+- No unnecessary duplication
+- No oversized components
+- Lazy-loaded routes where appropriate
+- Efficient state updates
+- Responsive images and assets
+- Accessible forms and controls
+- Semantic HTML
+- Keyboard navigation
+- Proper focus handling
+- Error boundaries where appropriate
+- No console errors
+- No broken routes
+- No missing assets
+- No placeholder buttons
+
+Use clear naming conventions.
+
+Do not compromise maintainability for quick visual output.
+
+---
+
+# 27. IMPLEMENTATION WORKFLOW
+
+Follow this development sequence.
+
+### Phase 1 – Architecture and Planning
+
+- Understand the complete requirements.
+- Define application architecture.
+- Define user roles and permissions.
+- Define core entities and data relationships.
+- Define routing.
+- Define reusable components.
+- Define demo data structures.
+
+Do not start by generating every page in one enormous component.
+
+### Phase 2 – Design System
+
+Build:
+
+- Color system
+- Typography
+- Spacing
+- Buttons
+- Inputs
+- Selects
+- Modals
+- Tables
+- Cards
+- Badges
+- Toasts
+- Dropdowns
+- Sidebar
+- Header
+- Breadcrumbs
+
+### Phase 3 – Public and Authentication Experience
+
+Build:
+
+- Public homepage
+- Login
+- Demo account selection
+- Authentication simulation
+- Role-based redirection
+
+### Phase 4 – Application Shell and Dashboards
+
+Build:
+
+- ERP layout
+- Sidebar
+- Header
+- Navigation
+- Permission system
+- All five dashboard variations
+
+### Phase 5 – Core Business Modules
+
+Implement:
+
+1. Master Data
+2. BOM
+3. Production Planning
+4. Work Orders
+5. Production Reporting
+6. Inventory
+7. FEFO
+8. Procurement
+9. GRN
+10. IQC
+11. Sales Orders
+12. Dispatch
+13. Driver PWA
+14. Quality and Recall
+15. Finance
+16. HR
+17. Reports
+
+### Phase 6 – Business Workflow Integration
+
+Connect mock state and business logic across modules.
+
+Ensure the mandatory demo scenarios work end-to-end.
+
+### Phase 7 – Validation and Responsive Optimization
+
+Test:
+
+- All forms
+- All actions
+- All permissions
+- All routes
+- All workflows
+- All responsive breakpoints
+- All notifications
+- All dashboard filters
+
+### Phase 8 – Final Quality Assurance
+
+Run:
+
+- Production build
+- TypeScript checks
+- Lint checks
+- Route checks
+- Functional testing
+- Console error checks
+
+Fix all critical issues before declaring completion.
+
+---
+
+# 28. ACCEPTANCE CRITERIA
+
+The project will be considered complete only when the following conditions are met.
+
+## Application
+
+- [ ] Public landing page works.
+- [ ] Login works with demo accounts.
+- [ ] All 12 roles are available.
+- [ ] Role-based dashboards work.
+- [ ] Role-based navigation works.
+- [ ] Restricted routes and actions are protected.
+- [ ] Facility-based access works.
+
+## ERP Modules
+
+- [ ] Master data management works.
+- [ ] BOM management works.
+- [ ] Production planning works.
+- [ ] Work orders work.
+- [ ] Production reporting works.
+- [ ] Inventory management works.
+- [ ] FEFO allocation works.
+- [ ] Expiry blocking works.
+- [ ] Procurement workflow works.
+- [ ] GRN and IQC workflows work.
+- [ ] Sales order management works.
+- [ ] Dispatch management works.
+- [ ] Driver PWA works.
+- [ ] Offline simulation works.
+- [ ] Product recall workflow works.
+- [ ] GST invoice calculations work.
+- [ ] Finance dashboard works.
+- [ ] HR module works.
+- [ ] Reports and filters work.
+
+## UX
+
+- [ ] All important forms have validation.
+- [ ] All important actions have feedback.
+- [ ] All buttons perform meaningful actions.
+- [ ] No broken navigation.
+- [ ] No dead-end screens.
+- [ ] Responsive layout works.
+- [ ] Mobile driver workflow is usable.
+- [ ] Loading, empty, error and success states exist.
+
+## Data and Demo
+
+- [ ] Seed data is realistic.
+- [ ] Data updates across related modules.
+- [ ] Mandatory demo scenarios work.
+- [ ] Demo data persists across refresh where practical.
+- [ ] Reset Demo Data works.
+- [ ] Simulated integrations are clearly identified.
+
+## Code Quality
+
+- [ ] No major TypeScript errors.
+- [ ] No build errors.
+- [ ] No critical console errors.
+- [ ] Components are reusable.
+- [ ] Code is modular and maintainable.
+
+---
+
+# 29. IMPORTANT DEVELOPMENT RULES
+
+Follow these rules throughout development.
+
+1. Do not build a generic admin template and simply rename its menu items.
+2. Do not omit any major module listed in this specification.
+3. Do not replace complex business workflows with static dummy screens.
+4. Do not create buttons that do nothing.
+5. Do not use browser alert boxes for normal application notifications.
+6. Do not use unrealistic repeated mock data.
+7. Do not expose sensitive ERP information publicly.
+8. Do not ignore role-based permissions.
+9. Do not ignore facility-level access restrictions.
+10. Do not ignore mobile users.
+11. Do not add unnecessary features outside the specified scope.
+12. Do not modify working functionality while improving another module.
+13. Do not sacrifice functionality for visual appearance.
+14. Do not sacrifice UX for excessive information density.
+15. Do not claim that simulated integrations are real.
+16. Do not leave unfinished sections without clearly identifying them.
+17. Maintain consistent design patterns across every module.
+18. Use reusable components rather than duplicating code.
+19. Make business rules work in the mock application state.
+20. Test each module before moving to the next phase.
+
+If a requirement is ambiguous, choose the most practical ERP convention, document the assumption, and continue without unnecessarily blocking development.
+
+---
+
+# 30. FINAL EXPECTED DELIVERABLE
+
+Deliver a complete, runnable React + TypeScript + Tailwind CSS frontend project.
+
+The final application should include:
+
+1. Complete source code
+2. Public landing page
+3. Demo login system
+4. All 12 role-based experiences
+5. All specified ERP modules
+6. Realistic mock data
+7. Interactive business workflows
+8. Form validations
+9. Toast notifications
+10. Responsive desktop, tablet and mobile layouts
+11. Four mandatory interactive demo scenarios
+12. README with installation instructions
+13. Demo login credentials
+14. Project architecture documentation
+15. List of simulated integrations and future backend requirements
+
+The project must run using:
+
+npm install
+npm run dev
+
+Also ensure that:
+
+npm run build
+
+completes successfully.
+
+Provide the final project with a clear summary of implemented modules, demo credentials, known limitations, and instructions for running the application.
+
+---
+
+# FINAL INSTRUCTION
+
+Think of this as a real bakery manufacturing ERP product being presented to a business owner and operational management team.
+
+The application must demonstrate how the business operates from customer order intake through production planning, raw material allocation, manufacturing, quality inspection, finished goods inventory, dispatch, delivery, invoicing, and financial reconciliation.
+
+**Prioritize business workflow accuracy, usability, role-based access, realistic data, and cross-module functionality over decorative UI.**
+
+Build a complete and coherent interactive ERP demonstration—not just a visually attractive dashboard.
