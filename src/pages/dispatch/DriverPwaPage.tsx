@@ -98,13 +98,10 @@ export const DriverPwaPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Mobile-First Top Network & Offline Simulation Bar */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-lg font-bold text-slate-900">L3 · Driver Mobile POD &amp; Offline Sync PWA</h1>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Simulated offline queue with local idempotency keys (no production backend or live GPS tracking).
-          </p>
-        </div>
+      <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="font-display text-lg font-bold tracking-tight text-slate-900">
+          L3 · Driver Mobile POD &amp; Offline Sync PWA
+        </h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <button

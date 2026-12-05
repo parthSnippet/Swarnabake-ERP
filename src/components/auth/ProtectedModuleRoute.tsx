@@ -27,7 +27,7 @@ export const ProtectedModuleRoute: React.FC<ProtectedModuleRouteProps> = ({ modu
           <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 text-[#CF222E] flex items-center justify-center mx-auto mb-4">
             <ShieldAlert className="w-6 h-6" />
           </div>
-          <h2 className="text-xl font-bold text-slate-900">Access Restricted</h2>
+          <h1 className="text-xl font-bold text-slate-900">Access Restricted</h1>
           <p className="text-sm text-slate-600 mt-2">
             Your current role (<span className="font-semibold text-slate-800">{currentUser.roleTitle}</span>) does not have permission to access the{' '}
             <span className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">{module}</span> module.

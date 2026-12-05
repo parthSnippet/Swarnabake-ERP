@@ -764,10 +764,10 @@ export const ErpLayout: React.FC = () => {
         {/* Main Content Independent Scroll Viewport */}
         <main
           ref={mainScrollRef}
-          className="flex-1 min-w-0 h-full overflow-y-auto bg-[#F6F8FA] p-4 sm:p-6 lg:p-7 erp-main erp-scrollbar"
+          className="flex-1 min-w-0 h-full overflow-y-auto bg-[#F6F8FA] p-4 sm:p-5 lg:p-6 erp-main erp-scrollbar"
         >
           <div className="max-w-[1400px] mx-auto pb-8">
-            <div className="mb-4 pb-2.5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 no-print">
+            <div className="mb-3 pb-2 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 no-print">
               <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 flex-wrap">
                 <Link
                   to={roleProfile?.defaultRoute ?? '/erp/dashboard'}

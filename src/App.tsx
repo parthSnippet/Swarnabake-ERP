@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'sonner';
 import { ProtectedModuleRoute } from './components/auth/ProtectedModuleRoute';
+import { SeoHead } from './components/common/SeoHead';
 import { ErpLayout } from './components/layout/ErpLayout';
 import { ErpProvider } from './contexts/ErpContext';
 import { DashboardRouter } from './pages/dashboard/DashboardRouter';
@@ -31,6 +32,7 @@ export default function App() {
   return (
     <ErpProvider>
       <BrowserRouter>
+        <SeoHead />
         <Toaster position="top-right" richColors duration={3500} />
         <Routes>
           <Route path="/" element={<LandingPage />} />
