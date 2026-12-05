@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   Building2,
@@ -8,7 +8,9 @@ import {
   ClipboardCheck,
   Factory,
   FileBarChart2,
+  FileText,
   FlaskConical,
+  Home,
   IndianRupee,
   LayoutDashboard,
   LogOut,
@@ -29,6 +31,7 @@ import { ROLE_PERMISSIONS, SIDEBAR_NAVIGATION } from '../../constants/permission
 import { useErp } from '../../contexts/ErpContext';
 import { FacilityScope } from '../../types/erp';
 import { getDaysToExpiry } from '../../utils/formatters';
+import { downloadCapabilitiesPdf } from '../../utils/pdfReport';
 import { Modal } from '../common/Modal';
 
 const GROUP_ICONS: Record<string, React.ReactNode> = {
@@ -79,12 +82,25 @@ export const ErpLayout: React.FC = () => {
     })).filter((g) => g.items.length > 0);
   }, [canAccess]);
 
-  const activeGroupName = useMemo(() => {
-    const found = visibleNavGroups.find((g) =>
-      g.items.some((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`))
-    );
-    return found?.group ?? null;
+  const activeRouteContext = useMemo(() => {
+    for (const g of visibleNavGroups) {
+      const matchedItem = g.items.find(
+        (item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)
+      );
+      if (matchedItem) {
+        return {
+          groupName: g.group,
+          groupDefaultPath: g.items[0]?.path ?? '/erp/dashboard',
+          itemLabel: matchedItem.label,
+          itemPath: matchedItem.path,
+          isSingleItemGroup: g.items.length === 1,
+        };
+      }
+    }
+    return null;
   }, [visibleNavGroups, location.pathname]);
+
+  const activeGroupName = activeRouteContext?.groupName ?? null;
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -751,6 +767,49 @@ export const ErpLayout: React.FC = () => {
           className="flex-1 min-w-0 h-full overflow-y-auto bg-[#F6F8FA] p-4 sm:p-6 lg:p-7 erp-main erp-scrollbar"
         >
           <div className="max-w-[1400px] mx-auto pb-8">
+            <div className="mb-4 pb-2.5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 no-print">
+              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500 flex-wrap">
+                <Link
+                  to={roleProfile?.defaultRoute ?? '/erp/dashboard'}
+                  className="inline-flex items-center gap-1.5 text-slate-600 hover:text-[#1F6FEB] font-medium transition-colors"
+                >
+                  <Home className="w-3.5 h-3.5 shrink-0" />
+                  <span>Workspace</span>
+                </Link>
+                {activeRouteContext && (
+                  <>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    {activeRouteContext.isSingleItemGroup ? (
+                      <span className="text-slate-900 font-semibold" aria-current="page">
+                        {activeRouteContext.itemLabel}
+                      </span>
+                    ) : (
+                      <>
+                        <Link
+                          to={activeRouteContext.groupDefaultPath}
+                          className="text-slate-600 hover:text-[#1F6FEB] font-medium transition-colors"
+                        >
+                          {activeRouteContext.groupName}
+                        </Link>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="text-slate-900 font-semibold" aria-current="page">
+                          {activeRouteContext.itemLabel}
+                        </span>
+                      </>
+                    )}
+                  </>
+                )}
+              </nav>
+              <div className="text-[11px] text-slate-500 flex items-center gap-2 whitespace-nowrap">
+                <span>
+                  {activeFacility === 'ALL'
+                    ? 'All Facilities (FAC-A + FAC-B)'
+                    : state.facilities.find((f) => f.id === activeFacility)?.name ?? activeFacility}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{currentUser?.roleTitle}</span>
+              </div>
+            </div>
             <Outlet />
           </div>
         </main>
@@ -807,6 +866,16 @@ export const ErpLayout: React.FC = () => {
         onClose={() => setScenariosOpen(false)}
         title="Interactive Client Demo Walkthroughs"
         subtitle="Launch any of the 4 end-to-end operational scenarios with pre-seeded data and role switching."
+        footer={
+          <button
+            type="button"
+            onClick={downloadCapabilitiesPdf}
+            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
+          >
+            <FileText className="w-4 h-4 text-[#1F6FEB]" />
+            <span>Download All Tabs Capabilities Report (PDF)</span>
+          </button>
+        }
       >
         <div className="space-y-3">
           <div className="p-4 border border-slate-200 rounded-xl bg-slate-50/70">

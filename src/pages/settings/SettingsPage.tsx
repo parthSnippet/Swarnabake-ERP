@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Building2,
   Download,
   Edit3,
+  FileText,
   Plus,
   RotateCcw,
   ShieldCheck,
@@ -24,6 +26,7 @@ import {
   RawMaterialItem,
 } from '../../types/erp';
 import { exportRecordsToCsv, formatDateTimeIN, formatINR } from '../../utils/formatters';
+import { downloadCapabilitiesPdf } from '../../utils/pdfReport';
 
 type SettingsTab = 'masters' | 'users' | 'facilities' | 'system' | 'audit-logs';
 
@@ -79,6 +82,7 @@ export const SettingsPage: React.FC<{ initialTab: SettingsTab }> = ({ initialTab
     resetDemoData,
     quickDemoLogin,
   } = useErp();
+  const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [masterSubTab, setMasterSubTab] = useState<'FG' | 'RM'>('FG');
@@ -554,7 +558,10 @@ export const SettingsPage: React.FC<{ initialTab: SettingsTab }> = ({ initialTab
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                setActiveTab(tab.id);
+                navigate(`/erp/settings/${tab.id}`);
+              }}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                 activeTab === tab.id
                   ? 'bg-[#1F6FEB] text-white'
@@ -815,14 +822,24 @@ export const SettingsPage: React.FC<{ initialTab: SettingsTab }> = ({ initialTab
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={resetDemoData}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#CF222E] hover:bg-[#b01c26] rounded-lg whitespace-nowrap shrink-0"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Reset Demo Data</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={downloadCapabilitiesPdf}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0"
+              >
+                <FileText className="w-4 h-4 text-[#1F6FEB]" />
+                <span>Download Module Guide (PDF)</span>
+              </button>
+              <button
+                type="button"
+                onClick={resetDemoData}
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#CF222E] hover:bg-[#b01c26] rounded-lg whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Reset Demo Data</span>
+              </button>
+            </div>
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
