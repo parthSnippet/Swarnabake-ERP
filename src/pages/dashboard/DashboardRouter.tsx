@@ -411,14 +411,14 @@ export const DashboardRouter: React.FC = () => {
       </div>
 
       {/* Category Mix + Operational Alerts & Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 flex flex-col">
           <h2 className="text-base font-semibold text-slate-900 mb-1">Product Category Mix</h2>
           <p className="text-xs text-slate-500 mb-3">Sales order value share by bakery line</p>
-          <div className="h-56">
+          <div className="h-64 flex-1">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={categoryDistribution} dataKey="value" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2}>
+                <Pie data={categoryDistribution} dataKey="value" nameKey="name" innerRadius={50} outerRadius={82} paddingAngle={2}>
                   {categoryDistribution.map((entry, idx) => (
                     <Cell key={entry.name} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
                   ))}
@@ -430,34 +430,45 @@ export const DashboardRouter: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5">
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 flex flex-col">
           <h2 className="text-base font-semibold text-slate-900 mb-3">Operational Action Alerts</h2>
-          <div className="space-y-2.5 text-xs">
-            <Link to="/erp/inventory/batches" className="block p-3 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-50">
-              <p className="font-semibold text-[#CF222E]">{metrics.expiredCount} Expired Batch(es) Detected</p>
-              <p className="text-slate-600 mt-0.5">Blocked by FEFO engine. Review for scrap transfer.</p>
-            </Link>
-            <Link to="/erp/inventory/fefo" className="block p-3 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-50">
-              <p className="font-semibold text-[#B35900]">{metrics.nearExpiryCount} Batch(es) Expiring Within 7 Days</p>
-              <p className="text-slate-600 mt-0.5">Auto-prioritized for immediate route dispatch.</p>
-            </Link>
-            <Link to="/erp/procurement/requests" className="block p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100">
+          <div className="space-y-2.5 text-xs flex-1 flex flex-col justify-between">
+            <div className="space-y-2.5">
+              <Link to="/erp/inventory/batches" className="block p-3 rounded-lg border border-red-200 bg-red-50/70 hover:bg-red-50 transition-colors">
+                <p className="font-semibold text-[#CF222E]">{metrics.expiredCount} Expired Batch(es) Detected</p>
+                <p className="text-slate-600 mt-0.5">Blocked by FEFO engine. Review for scrap transfer.</p>
+              </Link>
+              <Link to="/erp/inventory/fefo" className="block p-3 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-50 transition-colors">
+                <p className="font-semibold text-[#B35900]">{metrics.nearExpiryCount} Batch(es) Expiring Within 7 Days</p>
+                <p className="text-slate-600 mt-0.5">Auto-prioritized for immediate route dispatch.</p>
+              </Link>
+              <Link to="/erp/procurement/requests" className="block p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-colors">
+                <p className="font-semibold text-slate-900">
+                  {state.purchaseOrders.filter((p) => p.status !== 'Fully Received' && p.status !== 'Closed').length} Open Purchase Order(s)
+                </p>
+                <p className="text-slate-600 mt-0.5">Track incoming raw material deliveries &amp; GRNs.</p>
+              </Link>
+            </div>
+            <Link
+              to="/erp/quality/recall"
+              className="block p-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors"
+            >
               <p className="font-semibold text-slate-900">
-                {state.purchaseOrders.filter((p) => p.status !== 'Fully Received' && p.status !== 'Closed').length} Open Purchase Order(s)
+                {state.recalls.filter((r) => r.status === 'Active Recall').length} Active Product Recall(s)
               </p>
-              <p className="text-slate-600 mt-0.5">Track incoming raw material deliveries &amp; GRNs.</p>
+              <p className="text-slate-600 mt-0.5">Run two-way lot genealogy &amp; quarantine checks.</p>
             </Link>
           </div>
         </div>
 
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5">
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 flex flex-col">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-base font-semibold text-slate-900">Recent ERP Activity</h2>
-            <Link to="/erp/settings/audit-logs" className="text-xs font-medium text-[#1F6FEB] hover:underline">
+            <Link to="/erp/settings/audit-logs" className="text-xs font-medium text-[#1F6FEB] hover:underline whitespace-nowrap">
               View All
             </Link>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-3 flex-1">
             {state.activityLogs.slice(0, 5).map((log) => (
               <div key={log.id} className="pb-2.5 border-b border-slate-100 last:border-0 last:pb-0">
                 <p className="text-xs font-semibold text-slate-900">{log.action}</p>

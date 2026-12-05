@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   Building2,
   ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   Factory,
   FileBarChart2,
@@ -13,6 +14,8 @@ import {
   LogOut,
   Menu,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlayCircle,
   RotateCcw,
   Search,
@@ -54,25 +57,20 @@ export const ErpLayout: React.FC = () => {
     resetDemoData,
   } = useErp();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sidebarFilter, setSidebarFilter] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [scenariosOpen, setScenariosOpen] = useState(false);
 
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if ((e.altKey && e.key.toLowerCase() === 'k') || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
-        e.preventDefault();
-        setSearchOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, []);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
+  const notifRef = useRef<HTMLDivElement | null>(null);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   const visibleNavGroups = useMemo(() => {
     return SIDEBAR_NAVIGATION.map((group) => ({
@@ -81,8 +79,97 @@ export const ErpLayout: React.FC = () => {
     })).filter((g) => g.items.length > 0);
   }, [canAccess]);
 
+  const activeGroupName = useMemo(() => {
+    const found = visibleNavGroups.find((g) =>
+      g.items.some((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`))
+    );
+    return found?.group ?? null;
+  }, [visibleNavGroups, location.pathname]);
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    if (activeGroupName) {
+      initial[activeGroupName] = true;
+    } else {
+      initial['Production'] = true;
+      initial['Inventory & Warehouse'] = true;
+    }
+    return initial;
+  });
+
+  // Auto-expand active route's sidebar group & reset main scroll to top on navigation
+  useEffect(() => {
+    if (activeGroupName) {
+      setOpenGroups((prev) => (prev[activeGroupName] ? prev : { ...prev, [activeGroupName]: true }));
+    }
+    mainScrollRef.current?.scrollTo({ top: 0 });
+  }, [activeGroupName, location.pathname]);
+
+  // Global Alt+K / Ctrl+K shortcut and Escape / outside click handling
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if ((e.altKey && e.key.toLowerCase() === 'k') || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setUserMenuOpen(false);
+      }
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (notifRef.current && !notifRef.current.contains(target)) {
+        setNotifOpen(false);
+      }
+      if (userMenuRef.current && !userMenuRef.current.contains(target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
   const roleProfile = currentUser ? ROLE_PERMISSIONS[currentUser.role] : null;
   const isFacilityLocked = roleProfile?.facilityRestricted ?? true;
+
+  const filteredSidebarGroups = useMemo(() => {
+    const q = sidebarFilter.trim().toLowerCase();
+    if (!q) return visibleNavGroups;
+    return visibleNavGroups
+      .map((g) => ({
+        ...g,
+        items: g.items.filter(
+          (item) => item.label.toLowerCase().includes(q) || g.group.toLowerCase().includes(q)
+        ),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [visibleNavGroups, sidebarFilter]);
+
+  const allExpanded = useMemo(() => {
+    const multiGroups = visibleNavGroups.filter((g) => g.items.length > 1);
+    return multiGroups.length > 0 && multiGroups.every((g) => openGroups[g.group]);
+  }, [visibleNavGroups, openGroups]);
+
+  const toggleAllGroups = () => {
+    const nextState = !allExpanded;
+    const mapped: Record<string, boolean> = {};
+    visibleNavGroups.forEach((g) => {
+      mapped[g.group] = nextState;
+    });
+    if (!nextState && activeGroupName) {
+      mapped[activeGroupName] = true;
+    }
+    setOpenGroups(mapped);
+  };
+
+  const toggleGroup = (groupName: string) => {
+    setOpenGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }));
+  };
 
   // Real operational alerts computed from current state
   const alerts = useMemo(() => {
@@ -204,10 +291,89 @@ export const ErpLayout: React.FC = () => {
     }
   };
 
+  const renderNavGroups = (onItemSelect?: () => void) => {
+    const isFiltering = sidebarFilter.trim().length > 0;
+    return filteredSidebarGroups.map((group) => {
+      const isSingleItem = group.items.length === 1;
+      const isActiveGroup = activeGroupName === group.group;
+      const isOpen = isFiltering || Boolean(openGroups[group.group]);
+
+      if (isSingleItem) {
+        const single = group.items[0];
+        return (
+          <NavLink
+            key={single.path}
+            to={single.path}
+            onClick={onItemSelect}
+            className={({ isActive }) =>
+              `flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors ${
+                isActive
+                  ? 'bg-blue-50 text-[#1F6FEB] font-semibold'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`
+            }
+          >
+            {GROUP_ICONS[group.group]}
+            <span className="truncate">{single.label}</span>
+          </NavLink>
+        );
+      }
+
+      return (
+        <div key={group.group} className="space-y-0.5">
+          <button
+            type="button"
+            onClick={() => toggleGroup(group.group)}
+            aria-expanded={isOpen}
+            className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] transition-colors ${
+              isActiveGroup
+                ? 'text-slate-900 font-semibold bg-slate-100/80'
+                : 'text-slate-700 font-medium hover:bg-slate-100/70 hover:text-slate-900'
+            }`}
+          >
+            <span className="flex items-center gap-2.5 min-w-0">
+              <span className={isActiveGroup ? 'text-[#1F6FEB]' : 'text-slate-500'}>{GROUP_ICONS[group.group]}</span>
+              <span className="truncate">{group.group}</span>
+            </span>
+            <span className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[11px] font-mono text-slate-400 tabular-nums">{group.items.length}</span>
+              {isOpen ? (
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              ) : (
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </span>
+          </button>
+
+          {isOpen && (
+            <div className="ml-[19px] pl-3 border-l border-slate-200 space-y-0.5 py-0.5">
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  onClick={onItemSelect}
+                  className={({ isActive }) =>
+                    `block px-2.5 py-1.5 rounded-md text-[13px] transition-colors truncate ${
+                      isActive
+                        ? 'bg-blue-50 text-[#1F6FEB] font-semibold'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    });
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F8FA] text-[#0F172A]">
+    <div className="h-screen overflow-hidden flex flex-col bg-[#F6F8FA] text-[#0F172A] erp-shell">
       {/* Top Application Header */}
-      <header className="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-3 lg:px-5 flex items-center justify-between gap-3 no-print">
+      <header className="h-14 shrink-0 z-30 bg-white border-b border-slate-200 px-3 lg:px-5 flex items-center justify-between gap-3 no-print">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -218,10 +384,15 @@ export const ErpLayout: React.FC = () => {
                 setSidebarCollapsed((v) => !v);
               }
             }}
-            className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            aria-label="Toggle navigation"
+            className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 shrink-0"
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           >
-            <Menu className="w-5 h-5" />
+            {sidebarCollapsed ? (
+              <PanelLeftOpen className="w-5 h-5 hidden lg:block" />
+            ) : (
+              <PanelLeftClose className="w-5 h-5 hidden lg:block" />
+            )}
+            <Menu className="w-5 h-5 lg:hidden" />
           </button>
 
           <button
@@ -260,7 +431,7 @@ export const ErpLayout: React.FC = () => {
           <button
             type="button"
             onClick={() => setScenariosOpen(true)}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F6FEB] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100/70 transition-colors whitespace-nowrap"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1F6FEB] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100/70 transition-colors whitespace-nowrap shrink-0"
           >
             <PlayCircle className="w-3.5 h-3.5" />
             <span>Demo Walkthroughs</span>
@@ -269,7 +440,7 @@ export const ErpLayout: React.FC = () => {
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-3 py-1.5 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
           >
             <Search className="w-3.5 h-3.5 text-slate-400" />
             <span className="hidden md:inline">Quick Search</span>
@@ -279,7 +450,7 @@ export const ErpLayout: React.FC = () => {
           </button>
 
           {/* Notifications Popover */}
-          <div className="relative">
+          <div className="relative" ref={notifRef}>
             <button
               type="button"
               onClick={() => {
@@ -310,7 +481,7 @@ export const ErpLayout: React.FC = () => {
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 erp-scrollbar">
                   {alerts.length === 0 ? (
                     <p className="p-4 text-xs text-slate-500 text-center">No active operational alerts.</p>
                   ) : (
@@ -345,14 +516,14 @@ export const ErpLayout: React.FC = () => {
           </div>
 
           {/* User & Demo Role Switcher */}
-          <div className="relative">
+          <div className="relative" ref={userMenuRef}>
             <button
               type="button"
               onClick={() => {
                 setUserMenuOpen((v) => !v);
                 setNotifOpen(false);
               }}
-              className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors"
+              className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-colors shrink-0"
             >
               <div className="w-6 h-6 rounded-md bg-[#1F6FEB] text-white text-xs font-bold flex items-center justify-center shrink-0">
                 {currentUser?.name
@@ -361,9 +532,9 @@ export const ErpLayout: React.FC = () => {
                   .slice(0, 2)
                   .join('')}
               </div>
-              <div className="hidden sm:block text-left max-w-[140px]">
-                <p className="text-xs font-semibold text-slate-900 truncate">{currentUser?.name}</p>
-                <p className="text-[11px] text-slate-500 truncate">{currentUser?.roleTitle}</p>
+              <div className="hidden sm:block text-left max-w-[180px]">
+                <p className="text-xs font-semibold text-slate-900 truncate leading-tight">{currentUser?.name}</p>
+                <p className="text-[11px] text-slate-500 truncate leading-tight">{currentUser?.roleTitle}</p>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             </button>
@@ -379,7 +550,7 @@ export const ErpLayout: React.FC = () => {
 
                 <div className="p-2 border-b border-slate-200">
                   <p className="px-2 py-1 text-[11px] font-semibold text-slate-500">Switch Demo Role Persona</p>
-                  <div className="max-h-52 overflow-y-auto space-y-0.5">
+                  <div className="max-h-52 overflow-y-auto space-y-0.5 erp-scrollbar">
                     {state.users.map((u) => (
                       <button
                         key={u.id}
@@ -429,116 +600,157 @@ export const ErpLayout: React.FC = () => {
         </div>
       </header>
 
-      <div className="flex-1 flex min-h-0">
+      {/* Independent Scrollable Workspace Body */}
+      <div className="flex-1 flex min-h-0 overflow-hidden erp-shell-body">
         {/* Mobile Sidebar Drawer Overlay */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-40 lg:hidden flex">
             <div className="fixed inset-0 bg-slate-900/50" onClick={() => setMobileMenuOpen(false)} />
-            <aside className="relative w-72 max-w-[85vw] bg-white border-r border-slate-200 h-full overflow-y-auto z-50 p-3">
-              <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-200">
+            <aside className="relative w-72 max-w-[85vw] bg-white border-r border-slate-200 h-full flex flex-col z-50">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 shrink-0">
                 <span className="font-display font-bold text-slate-900">SwarnaBake ERP</span>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+                  aria-label="Close navigation menu"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              {!isFacilityLocked && (
-                <div className="mb-3">
-                  <label className="block text-[11px] font-medium text-slate-500 mb-1">Active Facility</label>
-                  <select
-                    value={activeFacility}
-                    onChange={(e) => setActiveFacility(e.target.value as FacilityScope)}
-                    className="w-full text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-2"
-                  >
-                    <option value="ALL">All Facilities (Factory A + B)</option>
-                    {state.facilities.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <nav className="space-y-4">
-                {visibleNavGroups.map((group) => (
-                  <div key={group.group}>
-                    <p className="px-2.5 text-[11px] font-semibold text-slate-400 mb-1">{group.group}</p>
-                    <div className="space-y-0.5">
-                      {group.items.map((item) => (
-                        <NavLink
-                          key={item.path}
-                          to={item.path}
-                          onClick={() => setMobileMenuOpen(false)}
-                          className={({ isActive }) =>
-                            `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors ${
-                              isActive
-                                ? 'bg-blue-50 text-[#1F6FEB]'
-                                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                            }`
-                          }
-                        >
-                          {GROUP_ICONS[group.group]}
-                          <span className="truncate">{item.label}</span>
-                        </NavLink>
+              <div className="p-3 border-b border-slate-200 space-y-2.5 shrink-0">
+                {!isFacilityLocked && (
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Active Facility</label>
+                    <select
+                      value={activeFacility}
+                      onChange={(e) => setActiveFacility(e.target.value as FacilityScope)}
+                      className="w-full text-xs font-medium text-slate-800 bg-slate-50 border border-slate-200 rounded-md px-2.5 py-2"
+                    >
+                      <option value="ALL">All Facilities (Factory A + B)</option>
+                      {state.facilities.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
                       ))}
-                    </div>
+                    </select>
                   </div>
-                ))}
+                )}
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={sidebarFilter}
+                    onChange={(e) => setSidebarFilter(e.target.value)}
+                    placeholder="Filter modules..."
+                    className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1F6FEB]/25"
+                  />
+                </div>
+              </div>
+              <nav className="flex-1 overflow-y-auto p-2.5 space-y-1 erp-scrollbar">
+                {renderNavGroups(() => setMobileMenuOpen(false))}
               </nav>
             </aside>
           </div>
         )}
 
-        {/* Desktop Collapsible Sidebar */}
+        {/* Desktop Fixed-Height Independent Sidebar */}
         <aside
-          className={`hidden lg:flex flex-col bg-white border-r border-slate-200 shrink-0 transition-all duration-200 no-print ${
-            sidebarCollapsed ? 'w-16' : 'w-64'
+          className={`hidden lg:flex flex-col h-full bg-white border-r border-slate-200 shrink-0 transition-[width] duration-200 no-print ${
+            sidebarCollapsed ? 'w-16' : 'w-[264px]'
           }`}
         >
-          <nav className="flex-1 overflow-y-auto p-3 space-y-5">
-            {visibleNavGroups.map((group) => (
-              <div key={group.group}>
-                {!sidebarCollapsed && (
-                  <p className="px-2.5 text-[11px] font-semibold text-slate-400 mb-1.5">{group.group}</p>
+          {!sidebarCollapsed && (
+            <div className="p-3 border-b border-slate-100 space-y-2 shrink-0">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={sidebarFilter}
+                  onChange={(e) => setSidebarFilter(e.target.value)}
+                  placeholder="Filter menu..."
+                  aria-label="Filter navigation modules"
+                  className="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#1F6FEB]/25 focus:border-[#1F6FEB]"
+                />
+                {sidebarFilter && (
+                  <button
+                    type="button"
+                    onClick={() => setSidebarFilter('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                    aria-label="Clear menu filter"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
                 )}
-                <div className="space-y-0.5">
-                  {group.items.map((item) => (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      title={sidebarCollapsed ? item.label : undefined}
-                      className={({ isActive }) =>
-                        `flex items-center ${sidebarCollapsed ? 'justify-center px-2' : 'px-2.5'} gap-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors ${
-                          isActive
-                            ? 'bg-blue-50 text-[#1F6FEB]'
-                            : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                        }`
-                      }
+              </div>
+              <div className="flex items-center justify-between px-1">
+                <span className="text-[11px] font-medium text-slate-400">
+                  {visibleNavGroups.length} Workspaces
+                </span>
+                <button
+                  type="button"
+                  onClick={toggleAllGroups}
+                  className="text-[11px] font-medium text-[#1F6FEB] hover:underline whitespace-nowrap"
+                >
+                  {allExpanded ? 'Collapse All' : 'Expand All'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <nav className="flex-1 overflow-y-auto p-2.5 space-y-1 erp-scrollbar" aria-label="Primary ERP navigation">
+            {sidebarCollapsed ? (
+              <div className="space-y-1">
+                {visibleNavGroups.map((group) => {
+                  const isActiveGroup = activeGroupName === group.group;
+                  const targetPath = group.items[0]?.path ?? '/erp/dashboard';
+                  return (
+                    <button
+                      key={group.group}
+                      type="button"
+                      title={group.group}
+                      onClick={() => {
+                        if (group.items.length === 1) {
+                          navigate(targetPath);
+                        } else {
+                          setSidebarCollapsed(false);
+                          setOpenGroups((prev) => ({ ...prev, [group.group]: true }));
+                        }
+                      }}
+                      className={`w-full flex items-center justify-center p-2.5 rounded-lg transition-colors ${
+                        isActiveGroup
+                          ? 'bg-blue-50 text-[#1F6FEB]'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      }`}
                     >
                       {GROUP_ICONS[group.group]}
-                      {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-                    </NavLink>
-                  ))}
-                </div>
+                    </button>
+                  );
+                })}
               </div>
-            ))}
+            ) : filteredSidebarGroups.length === 0 ? (
+              <p className="px-3 py-6 text-xs text-slate-500 text-center">No matching modules found.</p>
+            ) : (
+              renderNavGroups()
+            )}
           </nav>
 
           {!sidebarCollapsed && (
-            <div className="p-3 border-t border-slate-200 bg-slate-50/70">
-              <p className="text-[11px] text-slate-500">
-                Demo Simulation Mode · Persisted locally in browser storage
+            <div className="px-3.5 py-2.5 border-t border-slate-200 bg-slate-50/80 shrink-0">
+              <p className="text-[11px] font-medium text-slate-700 truncate">{currentUser?.roleTitle}</p>
+              <p className="text-[11px] text-slate-500 truncate">
+                Scope: {activeFacility === 'ALL' ? 'All Plants (FAC-A & FAC-B)' : activeFacility} · Local Demo
               </p>
             </div>
           )}
         </aside>
 
-        {/* Main Content Viewport */}
-        <main className="flex-1 min-w-0 p-4 lg:p-6 overflow-x-hidden">
-          <div className="max-w-[1360px] mx-auto">
+        {/* Main Content Independent Scroll Viewport */}
+        <main
+          ref={mainScrollRef}
+          className="flex-1 min-w-0 h-full overflow-y-auto bg-[#F6F8FA] p-4 sm:p-6 lg:p-7 erp-main erp-scrollbar"
+        >
+          <div className="max-w-[1400px] mx-auto pb-8">
             <Outlet />
           </div>
         </main>
@@ -563,7 +775,7 @@ export const ErpLayout: React.FC = () => {
               className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1F6FEB]/30"
             />
           </div>
-          <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
+          <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg erp-scrollbar">
             {searchResults.length === 0 ? (
               <p className="p-4 text-xs text-slate-500 text-center">
                 {searchQuery.trim() ? 'No matching authorized records found.' : 'Start typing to search across ERP records.'}
@@ -602,7 +814,7 @@ export const ErpLayout: React.FC = () => {
               <div>
                 <h3 className="text-sm font-bold text-slate-900">1. Daily Cut-Off to Production Dispatch</h3>
                 <p className="text-xs text-slate-600 mt-1">
-                  Execute cut-off on 5 wholesale orders in Factory A, generate Production Plan & Work Orders, issue raw materials via FEFO, and complete batch output.
+                  Execute cut-off on 5 wholesale orders in Factory A, generate Production Plan &amp; Work Orders, issue raw materials via FEFO, and complete batch output.
                 </p>
               </div>
               <button
@@ -622,7 +834,7 @@ export const ErpLayout: React.FC = () => {
           <div className="p-4 border border-slate-200 rounded-xl bg-slate-50/70">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">2. FEFO Allocation, Expiry Block & Product Recall</h3>
+                <h3 className="text-sm font-bold text-slate-900">2. FEFO Allocation, Expiry Block &amp; Product Recall</h3>
                 <p className="text-xs text-slate-600 mt-1">
                   Observe CAKE-LOT-A1 (2d left) auto-picked ahead of CAKE-LOT-A2 (6d left), trigger Expiry Violation Block on CAKE-LOT-EXP-01, and trace/recall contaminated flour lot RM-FLR-2026-8812.
                 </p>
@@ -644,7 +856,7 @@ export const ErpLayout: React.FC = () => {
           <div className="p-4 border border-slate-200 rounded-xl bg-slate-50/70">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">3. Offline Driver POD Sync & Crate/Cash Ledger</h3>
+                <h3 className="text-sm font-bold text-slate-900">3. Offline Driver POD Sync &amp; Crate/Cash Ledger</h3>
                 <p className="text-xs text-slate-600 mt-1">
                   Enable simulated offline mode as Ramesh Gowda, submit Proof of Delivery with damaged returns, cash, and crates, then reconnect to sync the queue into ERP ledgers.
                 </p>
@@ -668,7 +880,7 @@ export const ErpLayout: React.FC = () => {
               <div>
                 <h3 className="text-sm font-bold text-slate-900">4. Multi-Facility Executive Dashboard</h3>
                 <p className="text-xs text-slate-600 mt-1">
-                  Log in as Business Owner, switch between All Facilities, Factory A (Bengaluru), and Factory B (Pune), and inspect real-time KPIs, P&L, and alerts.
+                  Log in as Business Owner, switch between All Facilities, Factory A (Bengaluru), and Factory B (Pune), and inspect real-time KPIs, P&amp;L, and alerts.
                 </p>
               </div>
               <button

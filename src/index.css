@@ -26,11 +26,41 @@
   font-variant-numeric: tabular-nums;
 }
 
+.erp-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.erp-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.erp-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.erp-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.erp-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #94a3b8;
+}
+
 @media print {
   .no-print {
     display: none !important;
+  }
+  .erp-shell,
+  .erp-shell-body,
+  .erp-main {
+    height: auto !important;
+    overflow: visible !important;
   }
   body {
     background: #ffffff !important;
   }
 }
+
